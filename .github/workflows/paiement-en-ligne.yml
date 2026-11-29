@@ -1,6 +1,7 @@
 # Installe ou met à jour le paiement en ligne (fonctions serveur Supabase + clés CinetPay).
 # À lancer à la main (Actions → « Paiement en ligne » → Run workflow) après avoir ajouté les secrets GitHub :
-# SUPABASE_ACCESS_TOKEN, CINETPAY_APIKEY, CINETPAY_SITE_ID.
+# SUPABASE_ACCESS_TOKEN, CINETPAY_APIKEY, CINETPAY_SITE_ID et, pour les versements aux enseignants et vendeurs,
+# CINETPAY_TRANSFER_PASSWORD (mot de passe de l'API de transfert CinetPay).
 name: Paiement en ligne
 on:
   workflow_dispatch:
@@ -25,10 +26,14 @@ jobs:
           CINETPAY_SITE_ID: ${{ secrets.CINETPAY_SITE_ID }}
       - name: Enregistrer les clés CinetPay (chiffrées chez Supabase)
         run: supabase secrets set --project-ref "$PROJECT_REF" CINETPAY_APIKEY="$CINETPAY_APIKEY" CINETPAY_SITE_ID="$CINETPAY_SITE_ID" SITE_URL=https://www.kone-educ.com
+          if [ -n "$CINETPAY_TRANSFER_PASSWORD" ]; then supabase secrets set --project-ref "$PROJECT_REF" CINETPAY_TRANSFER_PASSWORD="$CINETPAY_TRANSFER_PASSWORD"; fi
         env:
           CINETPAY_APIKEY: ${{ secrets.CINETPAY_APIKEY }}
           CINETPAY_SITE_ID: ${{ secrets.CINETPAY_SITE_ID }}
+          CINETPAY_TRANSFER_PASSWORD: ${{ secrets.CINETPAY_TRANSFER_PASSWORD }}
       - name: Déployer les fonctions de paiement
         run: |
           supabase functions deploy paiement-creer --project-ref "$PROJECT_REF"
           supabase functions deploy paiement-notification --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy versement-envoyer --project-ref "$PROJECT_REF"
+          supabase functions deploy versement-notification --project-ref "$PROJECT_REF" --no-verify-jwt

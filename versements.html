@@ -77,6 +77,12 @@ async function initTeacher() {
   const paidYear = paid.filter(p => String(p.paid_at || p.month).slice(0, 4) === year);
   const last = paid.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at)))[0];
   message.textContent = list.length ? 'Le détail de vos rémunérations et de vos versements, mois par mois.' : 'Vos versements apparaîtront ici dès votre premier mois de cours.';
+  const tp0 = await db.from('teacher_profiles').select('payout_operator, payout_phone').eq('id', user.id).maybeSingle();
+  const pv = tp0.data || {}, OPN = { wave: 'Wave', orange_money: 'Orange Money', mtn_money: 'MTN MoMo', moov_money: 'Moov Money' };
+  const box = document.createElement('section'); box.className = 'card d-card'; box.style.marginTop = '14px';
+  box.innerHTML = '<h2>📲 Où recevoir mes paiements</h2><p class="d-sub">KONE.EDUC vous verse votre rémunération directement sur ce numéro mobile money. Vérifiez-le bien : c’est vous qui le choisissez.</p><form id="pvForm" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end"><label>Opérateur<select id="pvOp" required>' + Object.keys(OPN).map(k => '<option value="' + k + '"' + (pv.payout_operator === k ? ' selected' : '') + '>' + OPN[k] + '</option>').join('') + '</select></label><label>Numéro<input id="pvPhone" type="tel" required minlength="8" value="' + safe(pv.payout_phone || '') + '" placeholder="Ex. 07 00 00 00 00"></label><button class="d-btn orange">Enregistrer</button></form><p class="d-sub" id="pvMsg"></p>';
+  tKpis.parentNode.insertBefore(box, tKpis.nextSibling);
+  document.getElementById('pvForm').onsubmit = async e => { e.preventDefault(); const r2 = await db.from('teacher_profiles').update({ payout_operator: pvOp.value, payout_phone: pvPhone.value.trim() }).eq('id', user.id); pvMsg.textContent = r2.error ? 'Erreur : ' + r2.error.message : '✓ Numéro enregistré.'; };
   tKpis.innerHTML = kpi('⏳', fcfa(due.reduce((a, p) => a + p.amount, 0)), 'À recevoir', due.length ? due.length + ' versement(s) en attente' : 'Rien en attente')
     + kpi('✅', fcfa(paidYear.reduce((a, p) => a + p.amount, 0)), 'Reçu en ' + year)
     + kpi('📅', last ? dateFr(last.paid_at) : '–', 'Dernier versement', last ? fcfa(last.amount) : '')
@@ -179,11 +185,12 @@ async function loadMonth() {
       + g.map(x => '<div class="p-row' + (x.status === 'paid' ? ' paid' : '') + '"><div><b>' + safe(x.label) + '</b><small>' + (x.course_request_id ? (done[x.course_request_id] || 0) + ' séance(s) faite(s) ce mois-ci · ' : '') + (x.status === 'paid' ? '✓ Versé le ' + new Date(x.paid_at).toLocaleDateString('fr-FR') + ' · ' + (METHOD[x.payment_method] || '') + (x.payment_reference ? ' · réf. ' + safe(x.payment_reference) : '') : 'À verser') + '</small></div>'
         + '<div class="p-act">' + (x.status === 'paid'
           ? '<b>' + fcfa(x.amount) + '</b><button type="button" class="cancel" onclick="unpay(' + x.id + ')">Annuler</button>'
-          : '<input class="amt" type="number" min="1" id="amt-' + x.id + '" value="' + x.amount + '" aria-label="Montant"><select id="met-' + x.id + '" aria-label="Moyen de paiement">' + Object.keys(METHOD).map(k => '<option value="' + k + '">' + METHOD[k] + '</option>').join('') + '</select><input class="ref" id="ref-' + x.id + '" maxlength="100" placeholder="Référence" aria-label="Référence"><button type="button" class="d-btn sm" onclick="pay(' + x.id + ')">Marquer versé</button><button type="button" class="cancel" onclick="removePayout(' + x.id + ')" aria-label="Supprimer">✕</button>')
+          : (window.KE_ONLINE ? '<button type="button" class="d-btn sm orange" onclick="KE_payout(this,\'enseignant\',' + x.id + ')" title="Transfert mobile money immédiat, reçu automatique">💸 Payer maintenant</button>' : '') + '<input class="amt" type="number" min="1" id="amt-' + x.id + '" value="' + x.amount + '" aria-label="Montant"><select id="met-' + x.id + '" aria-label="Moyen de paiement">' + Object.keys(METHOD).map(k => '<option value="' + k + '">' + METHOD[k] + '</option>').join('') + '</select><input class="ref" id="ref-' + x.id + '" maxlength="100" placeholder="Référence" aria-label="Référence"><button type="button" class="d-btn sm" onclick="pay(' + x.id + ')">Marquer versé</button><button type="button" class="cancel" onclick="removePayout(' + x.id + ')" aria-label="Supprimer">✕</button>')
         + '</div></div>').join('') + '</div>';
   }).join('') : '<div class="d-empty"><span class="big">💸</span><p>Aucun versement pour ' + monthFr(m) + '.</p><p class="d-sub">Fixez les rémunérations à droite, puis cliquez sur « Générer les versements du mois ».</p></div>';
 }
 
+setTimeout(() => { if (window.KE_onlinePayment) KE_onlinePayment().then(on => { window.KE_ONLINE = on; if (on && typeof loadMonth === 'function' && document.getElementById('payouts')) loadMonth(); }); }, 0);
 genBtn.onclick = async () => {
   genBtn.disabled = true;
   const r = await db.rpc('generate_month_payouts', { p_month: month.value + '-01' });
@@ -218,4 +225,4 @@ addForm.onsubmit = async e => {
   addMsg.textContent = r.error ? 'Erreur : ' + r.error.message : '✓ Versement ajouté.';
   if (!r.error) { addLabel.value = ''; addAmount.value = ''; loadMonth(); }
 };
-</script><script src="recus.js"></script><script>afficherRecus(document.getElementById('mesRecus'), { titre: '🧾 Reçus de versements', kinds: ['versement'] });</script><script src="app.js"></script></body></html>
+</script><script src="recus.js"></script><script src="paiement-en-ligne.js"></script><script>afficherRecus(document.getElementById('mesRecus'), { titre: '🧾 Reçus de versements', kinds: ['versement'] });</script><script src="app.js"></script></body></html>

@@ -191,3 +191,4 @@ main .dv-final a:not(.dv-btn),main .cta a:not(.button){color:#ffb36b!important}
 .ke-paynow{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:8px 0;padding:14px 18px;border:0;border-radius:16px;background:linear-gradient(135deg,#0b1d3b,#1559eb);color:#fff;text-align:left;cursor:pointer;box-shadow:0 12px 28px rgba(21,89,235,.3);font-family:"DM Sans",Arial,sans-serif}
 .ke-paynow span{font:800 16px "DM Sans",sans-serif}.ke-paynow small{color:#c3d3f1;font-size:12.5px;font-weight:600}
 .ke-paynow:hover{transform:translateY(-1px)}.ke-paynow:disabled{opacity:.7}
+.ke-paystrict{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:#eefaf2;color:#11743a;font-size:13.5px;font-weight:700}

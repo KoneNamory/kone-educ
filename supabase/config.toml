@@ -5,3 +5,10 @@ verify_jwt = true
 # Appelée par CinetPay (sans compte utilisateur) : la vérification se fait auprès de CinetPay
 [functions.paiement-notification]
 verify_jwt = false
+
+[functions.versement-envoyer]
+verify_jwt = true
+
+# Appelée par CinetPay : la vérification se fait auprès de CinetPay
+[functions.versement-notification]
+verify_jwt = false
