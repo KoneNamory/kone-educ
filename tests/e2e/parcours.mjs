@@ -40,7 +40,7 @@ for(const [eleve,matiere] of [['Awa Koné','Mathématiques'],['Ibrahim Koné','A
   await go('reservation.html');
   await p.fill('input[name=studentName]',eleve);
   const lv=await p.$$eval('select[name=level] option',o=>o.map(x=>x.value).filter(Boolean));await p.selectOption('select[name=level]',lv[5]||lv[0]);
-  const sb=await p.$$eval('select[name=subject] option',o=>o.map(x=>x.value||x.textContent).filter(v=>v&&v!=='other'));const want=sb.find(x=>x.includes(matiere.slice(0,5)))||sb[0];await p.selectOption('select[name=subject]',want);
+  await tick('input[name=subjects][value="'+matiere+'"]');if(matiere==='Mathématiques')await tick('input[name=subjects][value="Physique-Chimie"]');
   await p.selectOption('#commune','Cocody');await p.waitForTimeout(100);const qs=await p.$$eval('#quartier option',o=>o.map(x=>x.value).filter(Boolean));await p.selectOption('#quartier',qs[0]);
   await tick('input[name=format][value="À domicile"]');await tick('input[name=days][value=Mercredi]');await tick('input[name=days][value=Samedi]');
   await p.fill('input[name=parentName]','Mariam Koné');await p.fill('input[name=phone]','0700112233');await p.fill('input[name=email]','mariam@test.ci');
@@ -67,12 +67,12 @@ await go('espace-enseignant.html');step('Espace enseignant sans dossier : invita
 await go('candidature-enseignant.html');
 await p.fill('input[name=name]','Yao Kouassi');await p.fill('input[name=phone]','0500112233');await p.fill('input[name=email]','yao@test.ci');await p.fill('input[name=location]','Cocody, Bingerville');
 for(const s of ['degree','subject','experience','format']){const o=await p.$$eval('select[name='+s+'] option',o=>o.map(x=>x.value).filter(v=>v&&v!=='other'));await p.selectOption('select[name='+s+']',o[0])}
-await tick('input[name=levels][value=Collège]');await tick('input[name=levels][value=Lycée]');
+await tick('input[name=levels][value=Collège]');await tick('input[name=levels][value=Lycée]');await p.fill('input[name=experienceYears]','5');await tick('input[name=systems][value="Système français"]');
 await p.fill('textarea[name=bio]','Professeur de mathématiques depuis 5 ans.');await tick('input[name=days][value=Mercredi]');
 const c2=p.locator('#teacher-form input[type=checkbox]:not([name])');if(await c2.count())await tick('#teacher-form input[type=checkbox]:not([name])');
 await p.setInputFiles('input[name=photo]',FILES.photo);for(const n of ['idDoc','diploma','cv'])await p.setInputFiles('input[name='+n+']',FILES.doc);
 if(!(await p.isChecked('#acceptRI')))await tick('#acceptRI');await p.click('#teacher-form button');await p.waitForTimeout(800);
-d=await db();const tp=(d.teacher_profiles||[])[0];
+d=await db();const tp=(d.teacher_profiles||[])[0];step('Candidature : systèmes éducatifs maîtrisés et années d’expérience',!!tp&&String(tp.education_systems).includes('Système ivoirien')&&String(tp.education_systems).includes('Système français')&&tp.experience_years===5);
 await go('reservation.html');await p.waitForTimeout(300);step('Compte Enseignant bloqué sur la réservation',(await p.textContent('.wrong-account')).includes('compte Enseignant')&&await p.locator('#booking-form button').first().isDisabled());
 await go('candidature-enseignant.html');
 step('Candidature enseignant enregistrée',!!tp,(await p.textContent('#confirmation')).trim());
@@ -245,14 +245,14 @@ await go('inscription.html?role=seller');step('Inscription : carte Vendeur prés
 await p.fill('#fullName','Awa Traoré');await p.fill('#phone','0701010101');await p.fill('#email','awa@test.ci');await p.fill('#password','secret1');await p.click('#form button');await p.waitForTimeout(1200);
 d=await db();step('Inscription vendeur → espace vendeur',p.url().includes('espace-vendeur.html')&&d.profiles.some(x=>x.full_name==='Awa Traoré'&&x.role==='seller'));
 step('Espace vendeur : formulaire d’ouverture de boutique',await p.locator('#sf').isVisible()&&(await p.locator('.v-zone').count())>=15);
-await p.fill('#sName','Librairie Awa');await p.fill('#sAddr','Face à la pharmacie');await p.selectOption('#sCommune','Cocody');await p.selectOption('#sQuartier','Angré');
+await p.fill('#sName','Librairie Awa');await p.fill('#sIdNum','CI0012345678');await p.setInputFiles('#sIdFile','assets/icons/favicon-48.png');await p.fill('#sAddr','Face à la pharmacie');await p.selectOption('#sCommune','Cocody');await p.selectOption('#sQuartier','Angré');
 await p.fill('#sAll','1000');await p.click('button:has-text("Appliquer à toutes les communes")');
 await tick('#sMomo');await p.fill('#sWave','0701010101');await tick('#sTerms');await p.click('#sBtn');await p.waitForTimeout(1200);
 d=await db();const shopRow=(d.shops||[])[0]||{};
 step('Boutique créée en attente, frais de livraison enregistrés',shopRow.name==='Librairie Awa'&&shopRow.status==='pending'&&shopRow.delivery_fees&&shopRow.delivery_fees.Yopougon===1000&&shopRow.pay_momo===true&&shopRow.commune==='Cocody');
 step('Après ouverture : formulaire du premier article ouvert',await p.locator('#pf').isVisible()&&(await p.textContent('#statusBox')).includes('vérification'));
-await p.fill('#pName','Annales BEPC Maths');await p.selectOption('#pCat','annales');await p.selectOption('#pLevel','3e');await p.fill('#pPrice','3000');await p.fill('#pStock','2');await p.click('#pBtn');await p.waitForTimeout(800);
-await p.click('button:has-text("+ Ajouter un article")');await p.waitForTimeout(300);await p.fill('#pName','Cahier 200 pages');await p.fill('#pPrice','500');await p.click('#pBtn');await p.waitForTimeout(800);
+await p.setInputFiles('#pPhoto','assets/icons/favicon-48.png');await p.fill('#pName','Annales BEPC Maths');await p.selectOption('#pCat','annales');await p.selectOption('#pLevel','3e');await p.fill('#pPrice','3000');await p.fill('#pStock','2');await p.click('#pBtn');await p.waitForTimeout(800);
+await p.click('button:has-text("+ Ajouter un article")');await p.waitForTimeout(300);await p.setInputFiles('#pPhoto','assets/icons/favicon-48.png');await p.fill('#pName','Cahier 200 pages');await p.fill('#pPrice','500');await p.click('#pBtn');await p.waitForTimeout(800);
 d=await db();step('Vendeur : 2 articles ajoutés (stock limité et illimité)',(d.products||[]).length===2&&d.products.find(x=>x.name==='Cahier 200 pages').stock===null&&d.products.find(x=>x.name.startsWith('Annales')).stock===2);
 await logout();await go('boutique.html');await p.waitForTimeout(800);step('Boutique publique : boutique non validée invisible',(await p.locator('.bq-card').count())===0);
 await loginAs('admin','admin@kone.ci');await go('espace-admin.html#shops');await p.waitForTimeout(1200);
@@ -382,14 +382,22 @@ await loginAs('teacher','yao@test.ci');{const d0=await db();const me=d0.profiles
 await go('salle.html?cours='+c.id);await p.waitForTimeout(1000);step('Salle de cours : visio Jitsi et tableau blanc',(await p.getAttribute('#rejoindre','href')).startsWith('https://meet.jit.si/KoneEduc-')&&(await p.locator('#cv').count())===1);
 const bx=await p.locator('#cv').boundingBox();await p.mouse.move(bx.x+50,bx.y+50);await p.mouse.down();await p.mouse.move(bx.x+200,bx.y+120);await p.mouse.up();
 step('Salle de cours : on peut écrire au tableau',await p.evaluate(()=>{const c=document.getElementById('cv');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}));
+await go('contrat.html?cours='+c.id);await p.waitForTimeout(1000);{const t=await p.textContent('#out');step('Contrat de cours : rempli avec le parent, l’enseignant et l’élève',t.includes('CONTRAT DE COURS À DOMICILE')&&t.includes(me.full_name)&&t.includes(c.student_name)&&t.includes('Signatures')&&(await p.locator('.pg').count())===2);}
 await go('espace-enseignant.html');await p.waitForTimeout(1000);step('Enseignant : lien « Salle de cours en ligne » sur ses cours',(await p.locator('a[href^="salle.html?cours="]').count())>=1);
 for(const [n,res] of [['Ali T.','admis'],['Fanta K.','admis']]){await p.selectOption('#exExam','BEPC');await p.fill('#exStudent',n);await p.selectOption('#exResult',res);await p.click('#examForm button');await p.waitForTimeout(400);}
 let d1=await db();step('Enseignant : résultats aux examens déclarés (en vérification)',(d1.exam_results||[]).filter(x=>x.teacher_id===me.id&&x.status==='pending').length===2);
 await loginAs('admin','admin@kone.ci');await go('espace-admin.html#examresults');await p.waitForTimeout(1200);
 for(let i=0;i<2;i++){await p.click('#examAdmin button:has-text("Valider")');await p.waitForTimeout(500);}
+await p.waitForTimeout(300);step('Admin : surveillance du site (visites et alertes)',(await p.locator('#visKpis .kpi').count())===4&&(await p.textContent('#alList')).length>0);
 d1=await db();step('Admin : résultats vérifiés',(d1.exam_results||[]).filter(x=>x.status==='verified').length===2);
 await logout();await go('enseignant.html?id='+me.id);await p.waitForTimeout(1200);step('Fiche publique : badge « Spécialiste BEPC » et résultats',(await p.textContent('#badgesCard')).includes('Spécialiste BEPC')&&(await p.textContent('#exams')).includes('2 / 2 admis'));
 await go('enseignants.html');await p.waitForTimeout(1200);step('Enseignants : classement public',(await p.locator('#rankList li').count())>=1&&(await p.isVisible('#classement')));}
+await logout();await go('reservation.html');await p.waitForTimeout(500);await p.fill('input[name=studentName]','Koffi Yao');await p.selectOption('select[name=level]','Lycée');await tick('input[name=subjects][value="Philosophie"]');await tick('input[name=subjects][value="Anglais"]');await p.selectOption('#system','Système français');
+await p.selectOption('#commune','Yopougon');await p.waitForTimeout(100);{const qs=await p.$$eval('#quartier option',o=>o.map(x=>x.value).filter(Boolean));await p.selectOption('#quartier',qs[0]);}
+await tick('input[name=format][value="En ligne"]');await tick('input[name=days][value=Lundi]');await p.fill('input[name=parentName]','Adjoua Yao');await p.fill('input[name=phone]','0505050505');await p.fill('input[name=email]','adjoua@test.ci');await tick('#booking-form input[type=checkbox]:not([name])');
+await p.click('#booking-form button[type=submit]');await p.waitForTimeout(700);step('Visiteur : la validation demande de créer un espace parent',await p.locator('#rsAccount[open]').isVisible());
+await p.fill('#accPw','secret1');await p.click('#accGo');await p.waitForTimeout(1500);
+{const dd=await db();const cr=(dd.course_requests||[]).find(r=>r.student_name==='Koffi Yao');step('Visiteur : compte parent créé puis demande enregistrée (plusieurs matières, système français)',await p.locator('#booking-success').isVisible()&&!!cr&&cr.subject.includes('Philosophie')&&cr.subject.includes('Anglais')&&cr.education_system==='Système français'&&dd.profiles.some(x=>x.full_name==='Adjoua Yao'&&x.role==='parent'));}
 await go('reservation.html');await p.waitForTimeout(500);step('Réservation : villes de l’intérieur (Bouaké, Yamoussoukro…)',(await p.locator('optgroup[label="Autres villes de Côte d’Ivoire"] option').count())>=40);
 // 10. Visiteur : formulaire de contact
 await logout();await go('contact.html');await p.fill('input[name=name]','Visiteur');await p.fill('input[name=email]','v@test.ci');

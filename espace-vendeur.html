@@ -1,4 +1,9 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Espace Vendeur | KONE.EDUC</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KONE.EDUC"><meta name="theme-color" content="#1559eb"><link rel="icon" href="assets/icons/favicon-48.png" type="image/png" sizes="48x48"><script src="supabase-config.js"></script><script src="fichiers.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{margin:0}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="dash.css">
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Espace Vendeur | KONE.EDUC</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="KONE.EDUC"><meta name="theme-color" content="#1559eb"><link rel="icon" href="assets/icons/favicon-48.png" type="image/png" sizes="48x48"><script src="supabase-config.js"></script><script src="fichiers.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{margin:0}.v-drop{display:flex;align-items:center;gap:14px;margin-top:12px;padding:14px;border:2px dashed #ffc596;border-radius:18px;background:#fff8f1;cursor:pointer;transition:background .15s,border-color .15s}
+.v-drop:hover{background:#fff1e3;border-color:#fa7518}.v-drop input{display:none!important}
+.v-drop #lPrev img,.v-drop #lPrev .ph,.v-drop>.ph{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;object-fit:cover;background:#fff;font-size:32px;box-shadow:0 0 0 3px #fff,0 0 0 5px #fa7518;flex:none}
+.v-drop.small>.ph{width:52px;height:52px;border-radius:14px;font-size:26px;box-shadow:none}
+.v-drop-t b{display:block;color:#c2530a;font-size:15px}.v-drop-t small{display:block;color:#5b6884;font-size:13px;line-height:1.45;margin-top:2px}
+</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="dash.css">
 <style>
 .v-status{margin:16px 0 0;padding:14px 18px;border-radius:16px;font-weight:700;line-height:1.5}
 .v-status.wait{background:var(--waitbg);color:var(--wait);border:1px solid #ffd7b0}.v-status.bad{background:var(--badbg);color:var(--bad)}.v-status.ok{background:var(--okbg);color:var(--ok)}
@@ -91,10 +96,10 @@ async function init() {
   const r = await db.auth.getUser(); user = r.data && r.data.user;
   if (!user) { location.href = 'connexion.html?role=seller'; return; }
   const p = await db.from('profiles').select('full_name, phone, role').eq('id', user.id).maybeSingle(); prof = p.data || {};
-  if (prof.role !== 'seller') {
+  if (!['seller', 'parent', 'teacher'].includes(prof.role)) {
     hello.textContent = 'Espace réservé aux vendeurs';
     message.textContent = 'Vous êtes connecté avec un compte ' + ({ parent: 'Parent', teacher: 'Enseignant', admin: 'Administrateur' }[prof.role] || '') + '.';
-    app.innerHTML = '<section class="card d-card" style="margin-top:18px"><p>Pour vendre sur KONE.EDUC, créez un compte <b>Vendeur</b> avec une autre adresse e-mail.</p><a class="d-btn" href="devenir-vendeur.html">Devenir vendeur</a> <a class="d-btn ghost" href="boutique.html">Aller à la boutique</a></section>';
+    app.innerHTML = '<section class="card d-card" style="margin-top:18px"><p>Les comptes administrateur ne peuvent pas ouvrir de boutique. Utilisez un compte Parent, Enseignant ou Vendeur.</p><a class="d-btn" href="devenir-vendeur.html">Devenir vendeur</a> <a class="d-btn ghost" href="boutique.html">Aller à la boutique</a></section>';
     return;
   }
   await chargerBoutique();
@@ -237,9 +242,9 @@ async function envoyerPhoto(file, prefix) {
 function editer(id, dup) {
   const p = id ? products.find(x => x.id === id) : { category: 'cahiers', active: true };
   dlgTitle.textContent = !id ? 'Nouvel article' : dup ? 'Dupliquer l’article' : 'Modifier l’article';
-  dlgBody.innerHTML = '<form class="v-form" id="pf"><div class="v-photo"><span id="pPrev">' + (p.photo_url ? '<img src="' + esc(p.photo_url) + '" alt="">' : '<span class="ph">📷</span>') + '</span><label style="margin:0">Photo (facultative)<input type="file" id="pPhoto" accept="image/*"></label></div>'
+  dlgBody.innerHTML = '<form class="v-form" id="pf"><div class="v-photo"><span id="pPrev">' + (p.photo_url ? '<img src="' + esc(p.photo_url) + '" alt="">' : '<span class="ph">📷</span>') + '</span><label style="margin:0">Photo de l’article *<small style="display:block;font-weight:600;color:#5b6884">Une vraie photo de l’article : les clients achètent ce qu’ils voient.</small><input type="file" id="pPhoto" accept="image/*"></label></div>'
     + '<label>Nom de l’article *<input id="pName" required maxlength="120" placeholder="Ex. Cahier 200 pages grands carreaux" value="' + esc(dup ? p.name + ' (copie)' : p.name || '') + '"></label>'
-    + '<div class="two"><label>Catégorie *<select id="pCat">' + B.CATEGORIES.map(c => '<option value="' + c[0] + '"' + (p.category === c[0] ? ' selected' : '') + '>' + c[2] + ' ' + c[1] + '</option>').join('') + '</select></label><label>Niveau<select id="pLevel"><option value="">—</option>' + B.NIVEAUX.map(n => '<option' + (p.level === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<div class="two"><label>Type d’article *<select id="pCat" required>' + B.CATEGORIES.map(c => '<option value="' + c[0] + '"' + (p.category === c[0] ? ' selected' : '') + '>' + c[2] + ' ' + c[1] + '</option>').join('') + '</select></label><label>Niveau<select id="pLevel"><option value="">—</option>' + B.NIVEAUX.map(n => '<option' + (p.level === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
     + '<div class="two"><label>Prix (FCFA) *<input id="pPrice" type="number" inputmode="numeric" min="0" max="10000000" required value="' + (p.price ?? '') + '"></label><label>Stock<input id="pStock" type="number" inputmode="numeric" min="0" placeholder="Vide = illimité" value="' + (p.stock ?? '') + '"></label></div>'
     + '<label>Matière<input id="pSubject" maxlength="60" placeholder="Ex. Mathématiques" value="' + esc(p.subject || '') + '"></label>'
     + '<label>Description<textarea id="pDesc" rows="3" maxlength="1000" placeholder="Édition, auteur, nombre de pages, état…">' + esc(p.description || '') + '</textarea></label>'
@@ -249,7 +254,7 @@ function editer(id, dup) {
   let photoUrl = p.photo_url || null;
   pPhoto.onchange = () => { const f = pPhoto.files[0]; if (f) pPrev.innerHTML = '<img src="' + URL.createObjectURL(f) + '" alt="">'; };
   pf.onsubmit = async e => {
-    e.preventDefault(); pBtn.disabled = true; pBtn.textContent = 'Enregistrement…';
+    e.preventDefault(); if (!photoUrl && !pPhoto.files[0]) { msg(pMsg, 'Ajoutez une photo de l’article.'); return; } pBtn.disabled = true; pBtn.textContent = 'Enregistrement…';
     try { if (pPhoto.files[0]) photoUrl = await envoyerPhoto(pPhoto.files[0], 'article'); }
     catch (x) { msg(pMsg, 'Photo non envoyée : ' + (x.message || x)); pBtn.disabled = false; pBtn.textContent = 'Enregistrer'; return; }
     const row = { shop_id: shop.id, name: pName.value.trim(), category: pCat.value, level: pLevel.value || null, price: parseInt(pPrice.value, 10), stock: pStock.value === '' ? null : parseInt(pStock.value, 10), subject: pSubject.value.trim() || null, description: pDesc.value.trim() || null, active: pActive.checked, photo_url: photoUrl };
@@ -284,7 +289,10 @@ function formulaireBoutique(s, nouveau) {
     + '<div class="two"><label>Téléphone *<input id="sPhone" type="tel" required maxlength="30" value="' + esc(s.phone || (nouveau && prof.phone) || '') + '"></label><label>WhatsApp<input id="sWa" type="tel" maxlength="30" placeholder="Si différent" value="' + esc(s.whatsapp || '') + '"></label></div>'
     + '<div class="two"><label>Commune *<select id="sCommune" required></select></label><label>Quartier *<select id="sQuartier" required></select></label></div>'
     + '<label>Adresse ou repère (pour le retrait)<input id="sAddr" maxlength="200" placeholder="Ex. Face à la pharmacie, en face du marché" value="' + esc(s.address || '') + '"></label>'
-    + '<div class="v-photo"><span id="lPrev">' + (s.logo_url ? '<img src="' + esc(s.logo_url) + '" alt="">' : '<span class="ph">🏪</span>') + '</span><label style="margin:0">Logo ou photo de la boutique (facultatif)<input type="file" id="sLogo" accept="image/*"></label></div></fieldset>'
+    + '<label class="v-drop" for="sLogo"><span id="lPrev">' + (s.logo_url ? '<img src="' + esc(s.logo_url) + '" alt="">' : '<span class="ph">🏪</span>') + '</span><span class="v-drop-t"><b>' + (s.logo_url ? 'Changer le logo ou la photo' : '📷 Ajouter le logo ou une photo de la boutique') + '</b><small>Touchez ici : galerie ou appareil photo. Votre devanture, votre enseigne ou votre logo. L’image est recadrée et allégée automatiquement.</small></span><input type="file" id="sLogo" accept="image/*"></label></fieldset>'
+    + '<fieldset><legend>Pièce d’identité du responsable *</legend><p class="hint">Obligatoire pour la confiance des familles : elle reste privée (vue seulement par l’équipe KONE.EDUC) et permet de valider votre boutique.' + (s.id_doc_path ? ' <b style="color:#11743a">✓ Pièce déjà reçue.</b>' : '') + '</p>'
+    + '<div class="two"><label>Type de pièce *<select id="sIdType" required>' + ['CNI', 'Passeport', 'Carte consulaire', 'Attestation d\'identité', 'Permis de conduire', 'Carte de séjour'].map(t => '<option' + (s.id_doc_type === t ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><label>Numéro de la pièce *<input id="sIdNum" required minlength="4" maxlength="40" value="' + esc(s.id_doc_number || '') + '" placeholder="Ex. CI00XXXXXXX"></label></div>'
+    + '<label class="v-drop small" for="sIdFile"><span class="ph">🪪</span><span class="v-drop-t"><b id="sIdLbl">' + (s.id_doc_path ? 'Remplacer la photo de la pièce' : '📷 Photo de la pièce d’identité (recto)') + '</b><small>Photo nette ou PDF de 600 Ko maximum.</small></span><input type="file" id="sIdFile" accept="image/*,application/pdf"' + (s.id_doc_path ? '' : ' required') + '></label></fieldset>'
     + '<fieldset><legend>2. Livraison</legend><p class="hint">Cochez les communes où vous livrez et indiquez vos frais (0 = livraison gratuite).</p>'
     + '<div class="two"><label>Même prix pour toutes les communes cochées<input id="sAll" type="number" min="0" inputmode="numeric" placeholder="Ex. 1000"></label><label>&nbsp;<button type="button" class="d-btn ghost" style="width:100%;justify-content:center" onclick="toutCocher()">Appliquer à toutes les communes d’Abidjan</button></label></div>'
     + '<div class="v-zones">' + COMMUNES.map((c, i) => '<div class="v-zone' + (c in fees ? ' on' : '') + '"><label><input type="checkbox" data-c="' + esc(c) + '"' + (c in fees ? ' checked' : '') + '>' + esc(c) + '</label><input type="number" min="0" inputmode="numeric" aria-label="Frais pour ' + esc(c) + '" placeholder="FCFA" value="' + (c in fees ? fees[c] : '') + '"></div>').join('') + '</div>'
@@ -311,6 +319,7 @@ function brancherFormulaire(s, nouveau) {
   sElse.onchange = () => { sElseFee.hidden = !sElse.checked; };
   sMomo.onchange = () => { sMomoBox.hidden = !sMomo.checked; };
   sLogo.onchange = () => { const f = sLogo.files[0]; if (f) lPrev.innerHTML = '<img src="' + URL.createObjectURL(f) + '" alt="">'; };
+  sIdFile.onchange = () => { const f = sIdFile.files[0]; if (f) sIdLbl.textContent = '✓ ' + f.name; };
   sf.onsubmit = async e => {
     e.preventDefault();
     const fees = {}; let manque = '';
@@ -320,11 +329,15 @@ function brancherFormulaire(s, nouveau) {
     if (sMomo.checked && ![sWave, sOrange, sMtn, sMoov].some(i => i.value.trim())) return msg(sMsg, 'Indiquez au moins un numéro mobile money.');
     if (!Object.keys(fees).length && !sElse.checked && !sPickup.checked) return msg(sMsg, 'Proposez au moins la livraison dans une commune ou le retrait en boutique.');
     if (sElse.checked && sDefault.value === '') return msg(sMsg, 'Indiquez les frais pour les autres communes.');
+    if (!s.id_doc_path && !sIdFile.files[0]) return msg(sMsg, 'Ajoutez la photo de votre pièce d’identité.');
     sBtn.disabled = true; sBtn.textContent = 'Enregistrement…';
+    let idPath = s.id_doc_path || null;
+    try { if (sIdFile.files[0]) { const pr = await KE_prepareUpload(sIdFile.files[0], { maxSide: 1800 }); const path = user.id + '/boutique-piece-' + Date.now() + '.' + pr.ext; const up = await db.storage.from('teacher-files').upload(path, pr.blob, { contentType: pr.type, upsert: false }); if (up.error) throw up.error; idPath = path; } }
+    catch (x) { msg(sMsg, 'Pièce d’identité non envoyée : ' + (x.message || x)); sBtn.disabled = false; sBtn.textContent = 'Réessayer'; return; }
     let logo = s.logo_url || null;
     try { if (sLogo.files[0]) logo = await envoyerPhoto(sLogo.files[0], 'logo'); } catch (x) { msg(sMsg, 'Logo non envoyé : ' + (x.message || x)); sBtn.disabled = false; sBtn.textContent = 'Réessayer'; return; }
     const loc = getAbidjanLocation('sCommune', 'sQuartier');
-    const row = { name: sName.value.trim(), description: sDesc.value.trim() || null, phone: sPhone.value.trim(), whatsapp: sWa.value.trim() || null, commune: loc.commune, quartier: loc.quartier || null, address: sAddr.value.trim() || null, logo_url: logo,
+    const row = { name: sName.value.trim(), description: sDesc.value.trim() || null, phone: sPhone.value.trim(), whatsapp: sWa.value.trim() || null, commune: loc.commune, quartier: loc.quartier || null, address: sAddr.value.trim() || null, logo_url: logo, id_doc_type: sIdType.value, id_doc_number: sIdNum.value.trim(), id_doc_path: idPath,
       delivery_fees: fees, default_delivery_fee: sElse.checked ? Math.max(0, parseInt(sDefault.value, 10)) : null, delivery_delay: sDelay.value, min_order: Math.max(0, parseInt(sMin.value || '0', 10)), pickup: sPickup.checked,
       pay_cod: sCod.checked, pay_momo: sMomo.checked, momo_wave: sWave.value.trim() || null, momo_orange: sOrange.value.trim() || null, momo_mtn: sMtn.value.trim() || null, momo_moov: sMoov.value.trim() || null };
     const r = nouveau ? await db.from('shops').insert(Object.assign({ owner_id: user.id, terms_accepted_at: new Date().toISOString() }, row)).select().maybeSingle() : await db.from('shops').update(row).eq('id', shop.id).select().maybeSingle();

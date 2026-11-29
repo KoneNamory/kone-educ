@@ -29,15 +29,15 @@
   var MENU = {
     parent: [['Mon suivi', [['espace-parent.html', 'Tableau de bord', 'grid'], ['planning.html', 'Planning des cours', 'cal'], ['ressources.html', 'Ressources', 'book']]],
       ['Paiements', [['paiements.html', 'Mensualités et reçus', 'card']]],
-      ['Boutique', [['mes-commandes.html', 'Mes commandes', 'bag'], ['boutique.html', 'Boutique scolaire', 'store']]],
+      ['Boutique', [['mes-commandes.html', 'Mes commandes', 'bag'], ['boutique.html', 'Boutique scolaire', 'store'], ['espace-vendeur.html', 'Ma boutique (vendre)', 'store']]],
       ['Nouveau', [['reservation.html', 'Nouvelle demande de cours', 'plus']]]],
     teacher: [['Mon activité', [['espace-enseignant.html', 'Tableau de bord', 'grid'], ['planning.html', 'Planning des cours', 'cal'], ['ressources.html', 'Ressources', 'book']]],
       ['Opportunités', [['offres-enseignants.html', 'Offres KONE.EDUC', 'mega'], ['offres.html', 'Offres de cours', 'brief']]],
       ['Mes revenus', [['versements.html', 'Mes gains et reçus', 'coins']]],
-      ['Boutique', [['mes-commandes.html', 'Mes commandes', 'bag']]]],
+      ['Boutique', [['mes-commandes.html', 'Mes commandes', 'bag'], ['espace-vendeur.html', 'Ma boutique (vendre)', 'store']]]],
     seller: [['Ma boutique', [['espace-vendeur.html', 'Tableau de bord', 'grid'], ['boutique.html', 'Voir la boutique en ligne', 'eye']]],
       ['Mes achats', [['mes-commandes.html', 'Mes achats', 'bag']]]],
-    admin: [['Pilotage', [['espace-admin.html', 'Administration', 'shield'], ['tableau-de-bord.html', 'Tableau de bord', 'chart'], ['planning.html', 'Planning', 'cal']]],
+    admin: [['Pilotage', [['espace-admin.html', 'Administration', 'shield'], ['espace-admin.html#surveillance', 'Surveillance et alertes', 'eye'], ['tableau-de-bord.html', 'Tableau de bord', 'chart'], ['planning.html', 'Planning', 'cal']]],
       ['Finances', [['versements.html', 'Versements', 'coins']]],
       ['Contenus', [['gestion-documents.html', 'Documents', 'file'], ['ressources.html', 'Ressources', 'book'], ['espace-admin.html#joboffers', 'Offres KONE.EDUC', 'mega'], ['espace-admin.html#shops', 'Boutiques', 'store'], ['espace-admin.html#examresults', 'Résultats aux examens', 'chart']]]]
   };
@@ -174,3 +174,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   window.addEventListener('online', function () { show('✓ Connexion rétablie', true); });
   if (navigator.onLine === false) setTimeout(function () { show('📶 Hors connexion : vous voyez la dernière version enregistrée.'); }, 600);
 })();
+
+// Mesure d'audience anonyme (pages vues) pour l'administration KONE.EDUC
+window.addEventListener('load', function () {
+  if (window.KE_VISIT || /[?&]embed=1\b/.test(location.search) || !window.supabase || !window.KONE_EDUC_SUPABASE) return; window.KE_VISIT = true;
+  try {
+    var v = localStorage.getItem('ke_vid'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('ke_vid', v); }
+    var w = innerWidth, dev = w < 700 ? 'mobile' : w < 1100 ? 'tablette' : 'ordinateur';
+    setTimeout(function () { (window.db || supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey)).rpc('log_visit', { p_visitor: v, p_page: (location.pathname.split('/').pop() || 'index.html'), p_referrer: null, p_device: dev }).then(function () {}, function () {}); }, 1500);
+  } catch (e) {}
+});

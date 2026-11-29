@@ -110,6 +110,10 @@
     }
   };
   var rpc = async function (name, a) {
+    if (name === 'course_contract') { var zc = load(), meC = JSON.parse(localStorage.getItem('__ke_user') || 'null'), c = (zc.course_requests || []).find(function (x) { return x.id === a.p_course; });
+      if (!c || !meC) return { data: null, error: { message: 'Cours introuvable' } }; var pf = function (id) { return (zc.profiles || []).find(function (x) { return x.id === id; }) || {}; };
+      if (meC.id !== c.parent_id && meC.id !== c.teacher_id && pf(meC.id).role !== 'admin') return { data: null, error: { message: 'Accès réservé' } };
+      return { data: Object.assign({}, c, { parent_name: pf(c.parent_id).full_name, parent_phone: pf(c.parent_id).phone, teacher_name: pf(c.teacher_id).full_name, teacher_phone: pf(c.teacher_id).phone }), error: null }; }
     if (['teacher_badges', 'public_teacher_ranking', 'admin_verify_exam_result'].indexOf(name) >= 0) { var zx = load(); zx.exam_results = zx.exam_results || [];
       var nmx = function (id) { var x = (zx.profiles || []).find(function (y) { return y.id === id; }); return x ? x.full_name : ''; };
       if (name === 'admin_verify_exam_result') { var er = zx.exam_results.find(function (x) { return x.id === a.p_id; }); if (!er) return { data: null, error: { message: 'Résultat introuvable' } }; er.status = a.p_ok ? 'verified' : 'rejected'; save(zx); return { data: null, error: null }; }

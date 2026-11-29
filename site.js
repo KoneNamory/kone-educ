@@ -107,3 +107,22 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 // Étiquettes flottantes des bandeaux (chargées après la page, sans ralentir l'affichage)
 window.addEventListener('load', function () { if (window.KE_EMBED || document.documentElement.classList.contains('ke-embed')) return; var sc = document.createElement('script'); sc.src = 'hero-deco.js'; document.body.appendChild(sc); });
+
+// Mesure d'audience anonyme (pages vues) pour l'administration KONE.EDUC : un simple appel léger, sans bibliothèque
+window.addEventListener('load', function () {
+  if (window.KE_VISIT || /[?&]embed=1\b/.test(location.search)) return; window.KE_VISIT = true;
+  var send = function () {
+    var C = window.KONE_EDUC_SUPABASE; if (!C || !window.fetch) return;
+    try {
+      var v = localStorage.getItem('ke_vid'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('ke_vid', v); }
+      var w = innerWidth, dev = w < 700 ? 'mobile' : w < 1100 ? 'tablette' : 'ordinateur', ref = null;
+      try { if (document.referrer) { var r = new URL(document.referrer); if (r.host !== location.host) ref = r.host; } } catch (e) {}
+      fetch(C.url + '/rest/v1/rpc/log_visit', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', apikey: C.publishableKey, Authorization: 'Bearer ' + C.publishableKey },
+        body: JSON.stringify({ p_visitor: v, p_page: location.pathname.split('/').pop() || 'index.html', p_referrer: ref, p_device: dev }) }).catch(function () {});
+    } catch (e) {}
+  };
+  setTimeout(function () {
+    if (window.KONE_EDUC_SUPABASE) return send();
+    var sc = document.createElement('script'); sc.src = 'supabase-config.js'; sc.onload = send; document.body.appendChild(sc);
+  }, 1500);
+});

@@ -60,7 +60,7 @@ function carte(o) {
   if (['delivered', 'cancelled', 'refused'].includes(o.status) && it.some(i => i.product_id)) acts += '<button class="d-btn ghost sm" onclick="recommander(' + o.id + ')">🔁 Commander à nouveau</button>';
   let momo = '';
   if (o.payment_method === 'momo' && o.payment_status === 'unpaid' && !['cancelled', 'refused'].includes(o.status)) {
-    momo = '<div class="c-momo" id="m' + o.id + '"><b>📱 Paiement par mobile money</b><br>Envoyez <b>' + B.fcfa(o.total) + '</b> au vendeur, puis indiquez la référence de la transaction (reçue par SMS).<div class="nums">Chargement des numéros…</div><input id="ref' + o.id + '" placeholder="Référence de la transaction, ex. WAVE-123456" maxlength="60"><button class="d-btn orange sm" onclick="declarer(' + o.id + ')">J’ai payé</button></div>';
+    momo = '<div class="ke-paynow-slot" data-kind="commande" data-id="' + o.id + '" data-amount="' + B.fcfa(o.total) + '"></div><div class="c-momo" id="m' + o.id + '"><b>📱 Paiement par mobile money</b><br>Envoyez <b>' + B.fcfa(o.total) + '</b> au vendeur, puis indiquez la référence de la transaction (reçue par SMS).<div class="nums">Chargement des numéros…</div><input id="ref' + o.id + '" placeholder="Référence de la transaction, ex. WAVE-123456" maxlength="60"><button class="d-btn orange sm" onclick="declarer(' + o.id + ')">J’ai payé</button></div>';
     db.rpc('order_momo_numbers', { p_order: o.id }).then(n => { const x = (n.data || [])[0] || {}, l = [['Wave', x.wave], ['Orange Money', x.orange], ['MTN MoMo', x.mtn], ['Moov Money', x.moov]].filter(v => v[1]); const el = document.querySelector('#m' + o.id + ' .nums'); if (el) el.innerHTML = l.length ? l.map(v => v[0] + ' : <b>' + esc(v[1]) + '</b>').join('<br>') : 'Demandez le numéro au vendeur sur WhatsApp.'; });
   }
   let note = '';
@@ -81,6 +81,7 @@ function render() {
   const en = orders.filter(o => ['new', 'accepted', 'ready', 'delivering'].includes(o.status)).length;
   message.textContent = en ? en + ' commande' + (en > 1 ? 's' : '') + ' en cours. Cette page se met à jour toute seule.' : 'Suivez vos commandes de livres, cahiers et fournitures en temps réel.';
   list.innerHTML = orders.length ? orders.map(carte).join('') : '<div class="c-empty"><b style="display:block;font-size:18px;color:var(--ink)">Aucune commande pour le moment</b>Livres, manuels, cahiers, annales et fournitures livrés chez vous par des boutiques vérifiées.<br><br><a class="d-btn" href="boutique.html">Découvrir la boutique</a></div>';
+  if (window.KE_showPayButtons) KE_showPayButtons(list);
   Object.keys(notes).forEach(id => etoile(+id, notes[id]));
 }
 async function rpc(name, args, ok) { const r = await db.rpc(name, args); if (r.error) { alert(r.error.message); return false; } if (ok) alert(ok); await charger(); return true; }
@@ -102,4 +103,4 @@ function recommander(id) {
   location.href = 'boutique.html?shop=' + o.shop_id;
 }
 db.auth.getUser().then(r => { user = r.data && r.data.user; if (!user) { location.href = 'connexion.html?redirect=mes-commandes.html'; return; } charger(); setInterval(() => { if (!document.activeElement || !document.activeElement.closest('.c-order')) charger(); }, 30000); });
-</script><script src="recus.js"></script><script>afficherRecus(document.getElementById('mesRecus'), { titre: '🧾 Mes reçus de commandes', kinds: ['commande'] });</script><script src="app.js"></script></body></html>
+</script><script src="recus.js"></script><script>afficherRecus(document.getElementById('mesRecus'), { titre: '🧾 Mes reçus de commandes', kinds: ['commande'] });</script><script src="paiement-en-ligne.js"></script><script src="app.js"></script></body></html>

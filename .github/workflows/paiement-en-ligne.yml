@@ -1,0 +1,34 @@
+# Installe ou met à jour le paiement en ligne (fonctions serveur Supabase + clés CinetPay).
+# À lancer à la main (Actions → « Paiement en ligne » → Run workflow) après avoir ajouté les secrets GitHub :
+# SUPABASE_ACCESS_TOKEN, CINETPAY_APIKEY, CINETPAY_SITE_ID.
+name: Paiement en ligne
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: lbhklzkwcgcjkeskwphz
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Vérifier les secrets
+        run: |
+          for S in SUPABASE_ACCESS_TOKEN CINETPAY_APIKEY CINETPAY_SITE_ID; do
+            if [ -z "${!S}" ]; then echo "::error::Secret $S manquant (Settings → Secrets and variables → Actions)."; exit 1; fi
+          done
+        env:
+          CINETPAY_APIKEY: ${{ secrets.CINETPAY_APIKEY }}
+          CINETPAY_SITE_ID: ${{ secrets.CINETPAY_SITE_ID }}
+      - name: Enregistrer les clés CinetPay (chiffrées chez Supabase)
+        run: supabase secrets set --project-ref "$PROJECT_REF" CINETPAY_APIKEY="$CINETPAY_APIKEY" CINETPAY_SITE_ID="$CINETPAY_SITE_ID" SITE_URL=https://www.kone-educ.com
+        env:
+          CINETPAY_APIKEY: ${{ secrets.CINETPAY_APIKEY }}
+          CINETPAY_SITE_ID: ${{ secrets.CINETPAY_SITE_ID }}
+      - name: Déployer les fonctions de paiement
+        run: |
+          supabase functions deploy paiement-creer --project-ref "$PROJECT_REF"
+          supabase functions deploy paiement-notification --project-ref "$PROJECT_REF" --no-verify-jwt
