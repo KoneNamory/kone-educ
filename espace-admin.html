@@ -228,7 +228,7 @@ async function setCommission(id, cur) {
   const r = await db.from('shops').update({ commission_rate: n }).eq('id', id); if (r.error) { alert('Erreur : ' + r.error.message); return; } loadShops();
 }
 loadShops();
-if (location.hash === '#shops') setTimeout(() => document.getElementById('shops').scrollIntoView(), 600);
+
 </script><script>
 // ---------- Écoles : mise en relation avec un enseignant validé
 async function loadSchools() {
@@ -394,7 +394,7 @@ async function coherence() {
   cohBox.innerHTML = '<div class="u-item" style="border:2px solid ' + (L.length ? '#f5b5ad' : '#a7dfbb') + ';border-radius:12px;padding:12px;margin-bottom:10px">' + (L.length ? '<b>⚠ ' + L.length + ' point(s) à vérifier</b><br>' + L.map(x => '• <b>' + shopEsc(x.domaine) + '</b> ' + shopEsc(x.reference) + ' : ' + shopEsc(x.probleme)).join('<br>') : '<b>✅ Tout est cohérent</b> : totaux des commandes, stocks, paiements, factures et rémunérations des enseignants.') + '</div>';
 }
 loadShopLog();
-if (['#schools', '#shoplog', '#examresults', '#surveillance'].includes(location.hash)) setTimeout(() => document.querySelector(location.hash).scrollIntoView(), 700);
+
 </script><script src="abidjan-locations.js"></script><script src="preparations.js"></script><script>
 // ---------- Offres KONE.EDUC : publication et choix du candidat
 fillPreparations(joPrep, 'Aucune');
@@ -426,5 +426,5 @@ async function loadJobOffers() {
 async function decideJob(id, st) { if (st === 'accepted' && !confirm('Retenir ce candidat ? L’offre sera marquée pourvue et les autres candidats prévenus.')) return; const r = await db.rpc('admin_decide_job_application', { p_application: id, p_status: st }); if (r.error) { alert('Erreur : ' + r.error.message); return; } loadJobOffers(); }
 async function setJob(id, st) { const r = await db.from('job_offers').update({ status: st }).eq('id', id); if (r.error) { alert('Erreur : ' + r.error.message); return; } loadJobOffers(); }
 loadJobOffers();
-if (location.hash === '#joboffers') setTimeout(() => document.getElementById('joboffers').scrollIntoView(), 700);
-</script><script src="recus.js"></script><script>afficherRecus(document.getElementById('allRecus'), { admin: true });</script><script src="paiement-en-ligne.js"></script><script src="ocr-piece.js"></script><script src="app.js"></script></body></html>
+
+</script><script src="recus.js"></script><script>afficherRecus(document.getElementById('allRecus'), { admin: true });</script><script src="paiement-en-ligne.js"></script><script src="ocr-piece.js"></script><script src="admin-nav.js"></script><script src="app.js"></script></body></html>

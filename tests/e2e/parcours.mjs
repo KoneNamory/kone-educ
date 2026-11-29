@@ -18,6 +18,7 @@ p.on('pageerror',e=>errs.push(p.url().split('/').pop()+': '+e.message));
 p.on('dialog',d=>d.type()==='prompt'&&d.defaultValue()?d.accept(d.defaultValue()):d.accept());
 const FILES={photo:{name:'photo.png',mimeType:'image/png',buffer:fs.readFileSync('assets/icons/favicon-48.png')},doc:{name:'piece.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 test')}};
 const go=async f=>{await p.goto(BASE+f,{waitUntil:'load'});await p.waitForTimeout(500)};
+const adm=id=>p.evaluate(i=>window.KE_adminGo(i),id).then(()=>p.waitForTimeout(150));
 const step=(n,ok,detail='')=>{console.log((ok?'✅':'❌')+' '+n+(detail?' — '+detail:''));if(!ok)issues.push(n)};
 const tick=async sel=>{const ok=await p.evaluate(s=>{const i=document.querySelector(s);if(!i)return 'absent';const l=i.closest('label')||document.querySelector('label[for="'+i.id+'"]');(l||i).click();return i.checked},sel);if(ok!==true)throw new Error('case non cochée: '+sel+' ('+ok+')')};
 const db=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__ke_db')||'{}'));
@@ -95,15 +96,18 @@ await go('espace-enseignant.html');step('Espace enseignant : dossier complet',(a
 // 5. Administrateur
 await logout();await go('connexion.html?espace=equipe');await p.fill('#email',' Admin@Kone.ci ');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 step('Connexion admin → administration (e-mail avec espaces et majuscules accepté)',p.url().endsWith('espace-admin.html'));
+step('Admin : écran d’options (rubriques masquées tant qu’on n’appuie pas)',(await p.locator('.adm-tile').count())>=14&&await p.locator('#users').isHidden()&&await p.locator('#admBar').isHidden());
+await p.click('.adm-tile[data-go="users"]');await p.waitForTimeout(250);step('Admin : un appui ouvre la rubrique seule',await p.locator('#users').isVisible()&&await p.locator('#security').isHidden()&&p.url().endsWith('#users')&&(await p.textContent('#admCur')).includes('Inscrits'));
+await p.click('#admBar .adm-back');await p.waitForTimeout(200);step('Admin : retour aux options',await p.locator('#admHome').isVisible()&&await p.locator('#users').isHidden());
 step('Inscrits : compteurs parents et enseignants',(await p.textContent('#userKpis')).replace(/\s+/g,' ').includes('Parents1')||(await p.textContent('#userKpis')).replace(/\s+/g,'').includes('Parents1'),(await p.textContent('#userKpis')).replace(/\s+/g,' '));
-await p.click('#userList .u-row:has-text("Yao Kouassi")');await p.waitForTimeout(300);
+await adm('users');await p.click('#userList .u-row:has-text("Yao Kouassi")');await p.waitForTimeout(300);
 step('Inscrits : fiche complète de l’enseignant',await p.locator('#userDialog').isVisible()&&(await p.textContent('#userDetail')).includes('yao@test.ci')&&(await p.textContent('#userDetail')).includes('Dossier complet à 100')&&(await p.textContent('#userDetail')).includes('Cocody, Bingerville'));
 await p.evaluate(()=>userDialog.close());
-const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#exportBtn')]);const saved=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
+await adm('security');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#exportBtn')]);const saved=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
 step('Sauvegarde : export complet téléchargé',dl.suggestedFilename().startsWith('kone-educ-sauvegarde-')&&Array.isArray(saved.tables.profiles)&&saved.tables.profiles.length>=3&&Array.isArray(saved.tables.teacher_profiles),dl.suggestedFilename());
 step('Journal des actions affiché',(await p.locator('#auditList').count())===1&&!(await p.textContent('#auditList')).includes('Chargement'));
 step('Admin : dossier complet et documents',(await p.textContent('#teachers')).includes('Dossier complet')&&(await p.locator('#teachers .doc').count())===4&&(await p.textContent('#teachers')).includes('CI001234567'));
-await p.locator('#teachers .doc').first().click();await p.waitForTimeout(400);step('Admin : ouverture d’un document privé',JSON.parse(await p.evaluate(()=>localStorage.getItem('__ke_log'))).some(o=>o[0]==='signedUrl'&&o[1]==='teacher-files'));
+await adm('candidatures');await p.locator('#teachers .doc').first().click();await p.waitForTimeout(400);step('Admin : ouverture d’un document privé',JSON.parse(await p.evaluate(()=>localStorage.getItem('__ke_log'))).some(o=>o[0]==='signedUrl'&&o[1]==='teacher-files'));
 await p.click('#teachers button:has-text("Valider")');await p.waitForTimeout(500);
 d=await db();step('Validation de l’enseignant',d.teacher_profiles[0].approved===true);
 const reqId=d.course_requests.find(r=>r.student_name==='Awa Koné').id;
@@ -114,7 +118,7 @@ step('Offres : demande en attente visible, sans le nom de l’élève',(await p.
 await p.click('.o-card button:has-text("Postuler")');await p.fill('.o-apply textarea','Disponible le mercredi et le samedi.');await p.click('.o-apply button:has-text("Envoyer")');await p.waitForTimeout(500);
 d=await db();step('Candidature à une offre',(d.course_applications||[]).length===1&&d.course_applications[0].course_request_id===reqId&&(await p.textContent('#offers')).includes('En cours d’étude'));
 await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
-step('Admin : candidature visible sur la demande',(await p.locator('#requests .apps',{hasText:'Yao Kouassi'}).count())===1&&(await p.textContent('#requests .apps')).includes('Disponible le mercredi'));
+await adm('demandes');step('Admin : candidature visible sur la demande',(await p.locator('#requests .apps',{hasText:'Yao Kouassi'}).count())===1&&(await p.textContent('#requests .apps')).includes('Disponible le mercredi'));
 step('Admin : liste des enseignants visible et classée',await p.locator('#teacher-'+reqId).isVisible()&&(await p.textContent('#teacher-'+reqId)).includes('Yao Kouassi')&&(await p.textContent('#teacher-'+reqId)).includes('Recommandé')&&(await p.textContent('#teacher-'+reqId)).includes('Même matière')&&(await p.textContent('#teacher-'+reqId)).includes('A postulé'));
 await p.click('#requests .apps button:has-text("Choisir")');await p.waitForTimeout(600);
 d=await db();step('Attribution de l’enseignant (candidature choisie)',d.course_requests.find(r=>r.id===reqId).teacher_id===d.teacher_profiles[0].id);
@@ -123,7 +127,7 @@ step('Facture ponctuelle : cours listés avec le parent',(await p.textContent('#
 step('Pas d’attribution possible sur une demande annulée',(await p.locator('#teacher-'+d.course_requests.find(r=>r.student_name==='Ibrahim Koné').id).count())===0);
 step('Zone et niveaux affichés à l’admin',(await p.textContent('#teachers')).includes('Zone : Cocody'));
 step('Coordonnées du parent visibles',(await p.locator('#requests .who',{hasText:'Mariam Koné'}).count())>0);
-await p.evaluate(()=>{document.getElementById('feesBox').open=true});await p.fill('#fee-'+reqId,'40000');await p.click('#fee-'+reqId+' ~ button');await p.waitForTimeout(500);
+await adm('billing');await p.evaluate(()=>{document.getElementById('feesBox').open=true});await p.fill('#fee-'+reqId,'40000');await p.click('#fee-'+reqId+' ~ button');await p.waitForTimeout(500);
 d=await db();step('Tarif mensuel du cours enregistré',d.course_requests.find(r=>r.id===reqId).monthly_fee===40000);
 await p.click('#genBtn');await p.waitForTimeout(700);
 d=await db();step('Factures du mois générées en un clic (échéance le 10)',(d.invoices||[]).length===1&&d.invoices[0].amount===40000&&/-10$/.test(d.invoices[0].due_date||''));
@@ -136,7 +140,7 @@ await go('paiements.html');await p.selectOption('select[name=method]','moov_mone
 d=await db();step('Déclaration du paiement par le parent (Moov Money)',d.invoices[0].status==='pending'&&d.invoices[0].payment_method==='moov_money'&&d.invoices[0].payment_reference==='T_ABC123');
 // 7. Admin confirme
 await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
-await p.click('text=Confirmer le paiement');await p.waitForTimeout(500);
+await adm('billing');await p.click('text=Confirmer le paiement');await p.waitForTimeout(500);
 {const mid=(await db()).profiles.find(x=>x.full_name==='Mariam Koné').id;
 await go('gestion-documents.html?pour='+mid);await p.waitForTimeout(500);
 step('Documents : destinataire présélectionné depuis la fiche',await p.locator('#personBox').isVisible()&&(await p.inputValue('#person'))===mid);
@@ -316,7 +320,7 @@ step('Admin : demande d’école avec l’enseignant intéressé en tête',(awai
 await p.selectOption('#schoolList select',{index:1});await p.click('#schoolList button:has-text("Mettre en relation")');await p.waitForTimeout(800);d=await db();
 step('Admin : mise en relation, l’enseignant reçoit le contact',d.school_requests[0].status==='matched'&&(d.notifications||[]).some(n=>n.title==='Mise en relation avec une école'&&n.body.includes('0707070707')));
 step('Admin : journal boutique (commandes, entrées/sorties)',(await p.textContent('#logList')).includes('#R10')&&(await p.textContent('#logKpis')).includes('livrée'));
-await p.click('#shoplog button:has-text("Entrées / sorties")');await p.waitForTimeout(200);step('Admin : mouvements de stock (ventes)',(await p.textContent('#logList')).includes('Sortie (vente)'));
+await adm('shoplog');await p.click('#shoplog button:has-text("Entrées / sorties")');await p.waitForTimeout(200);step('Admin : mouvements de stock (ventes)',(await p.textContent('#logList')).includes('Sortie (vente)'));
 await loginAs('seller','awa@test.ci');await go('espace-vendeur.html');await p.waitForTimeout(1000);await p.click('.v-tabs button:has-text("Mes articles")');await p.waitForTimeout(200);await p.click('button:has-text("Entrées / sorties")');await p.waitForTimeout(600);
 step('Vendeur : historique des entrées et sorties',(await p.textContent('#dlgBody')).includes('Vente'));
 await logout();await go('reglement-interieur.html');step('Règlement intérieur : 20 articles, numéro de dépôt, taux des frais jamais affiché',(await p.locator('.art').count())===20&&(await p.textContent('main')).includes('01 61 70 13 61')&&!/18 ?%|82 ?%/.test(await p.content()));
