@@ -51,6 +51,8 @@ for(const [eleve,matiere] of [['Awa Koné','Mathématiques'],['Ibrahim Koné','A
 }
 // 3. Espace parent : demandes visibles + annulation de la 2e
 await go('espace-parent.html');
+step('Espace parent : écran d’options (rubriques masquées)',(await p.locator('#kenHome .ken-tile').count())>=10&&await p.locator('#demandes').isHidden()&&(await p.locator('.ken-tile[data-go="demandes"] .ken-badge').textContent())==='2');
+await p.click('.ken-tile[data-go="demandes"]');await p.waitForTimeout(250);step('Espace parent : un appui ouvre « Mes demandes » seule',await p.locator('#demandes').isVisible()&&await p.locator('#nextCard').isHidden()&&p.url().endsWith('#demandes'));
 step('Espace parent : 2 demandes en attente',(await p.locator('#list .tag',{hasText:'En attente'}).count())===2);
 await p.locator('#list .row',{hasText:'Ibrahim'}).locator('.cancel').click();await p.waitForTimeout(500);
 let d=await db();step('Annulation de la 2e demande',d.course_requests.find(r=>r.student_name==='Ibrahim Koné')?.status==='cancelled');
@@ -389,6 +391,8 @@ const bx=await p.locator('#cv').boundingBox();await p.mouse.move(bx.x+50,bx.y+50
 step('Salle de cours : on peut écrire au tableau',await p.evaluate(()=>{const c=document.getElementById('cv');const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;for(let i=3;i<d.length;i+=4)if(d[i])return true;return false}));
 await go('contrat.html?cours='+c.id);await p.waitForTimeout(1000);{const t=await p.textContent('#out');step('Contrat de cours : rempli avec le parent, l’enseignant et l’élève',t.includes('CONTRAT DE COURS À DOMICILE')&&t.includes(me.full_name)&&t.includes(c.student_name)&&t.includes('Signatures')&&(await p.locator('.pg').count())===2);}
 await go('espace-enseignant.html');await p.waitForTimeout(1000);step('Enseignant : lien « Salle de cours en ligne » sur ses cours',(await p.locator('a[href^="salle.html?cours="]').count())>=1);
+step('Espace enseignant : options « Mes cours » et « Résultats de mes élèves »',(await p.locator('.ken-tile[data-go="cours"]').isVisible())&&(await p.locator('.ken-tile[data-go="examCard"]').isVisible()));
+await p.click('.ken-tile[data-go="examCard"]');await p.waitForTimeout(250);step('Espace enseignant : la rubrique s’ouvre seule',await p.locator('#examCard').isVisible()&&await p.locator('#cours').isHidden());
 for(const [n,res] of [['Ali T.','admis'],['Fanta K.','admis']]){await p.selectOption('#exExam','BEPC');await p.fill('#exStudent',n);await p.selectOption('#exResult',res);await p.click('#examForm button');await p.waitForTimeout(400);}
 let d1=await db();step('Enseignant : résultats aux examens déclarés (en vérification)',(d1.exam_results||[]).filter(x=>x.teacher_id===me.id&&x.status==='pending').length===2);
 await loginAs('admin','admin@kone.ci');await go('espace-admin.html#examresults');await p.waitForTimeout(1200);

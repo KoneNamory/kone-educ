@@ -142,4 +142,29 @@ load();
     exDb.from('profiles').select('role').eq('id', u.id).single().then(function (p) { if (!p.data || p.data.role !== 'teacher') return; me = u.id; examCard.hidden = false; charger(); }); });
 })();
 </script>
-<script src="app.js"></script></body></html>
+<script src="espace-nav.js"></script><script>
+KE_espaceNav({ nom: 'Espace enseignant', question: 'Que voulez-vous faire ?', apres: '#kpis', masquer: ['#kpis'], groupes: [
+  ['Mon activité', [
+    { id: 'dossier', titre: 'Mon dossier', icone: '🗂️', nom: 'Mon dossier', texte: 'Pièces, diplômes et validation' },
+    { id: 'cours', titre: 'Mes cours', icone: '📚', nom: 'Mes cours', texte: 'Élèves suivis, séances, comptes rendus', compte: 'coursesCount', info: true },
+    { id: 'nextCard', icone: '📅', nom: 'Prochains cours', texte: 'Les prochaines séances prévues' },
+    { id: 'notifications-card', titre: 'Notifications', icone: '🔔', nom: 'Notifications', texte: 'Messages de KONE.EDUC' }
+  ]],
+  ['Mon profil d’enseignant', [
+    { id: 'examCard', icone: '🎓', nom: 'Résultats de mes élèves', texte: 'Déclarer des résultats, gagner des badges' },
+    { id: 'availabilityCard', icone: '🕒', nom: 'Mes disponibilités', texte: 'Créneaux et format de cours' }
+  ]],
+  ['Raccourcis', [
+    { lien: 'offres.html', icone: '💼', nom: 'Offres de cours', texte: 'Postuler aux nouvelles demandes' },
+    { lien: 'offres-enseignants.html', icone: '📢', nom: 'Offres KONE.EDUC', texte: 'Missions et écoles qui recrutent' },
+    { lien: 'versements.html', icone: '💸', nom: 'Mes gains et reçus', texte: 'Versements et numéro de réception' },
+    { lien: 'planning.html', icone: '🗓️', nom: 'Planning des cours', texte: 'Le calendrier complet' },
+    { lien: 'ressources.html', icone: '📖', nom: 'Ressources', texte: 'Fiches et documents partagés' },
+    { lien: 'mon-profil.html', icone: '👤', nom: 'Mon profil et ma photo', texte: 'La photo vue par les parents' },
+    { lien: 'espace-vendeur.html', icone: '🏪', nom: 'Ma boutique', texte: 'Vendre manuels et annales' }
+  ]],
+  ['Assistance', [
+    { id: 'aide', titre: 'Besoin d’aide', icone: '💬', nom: 'Besoin d’aide ?', texte: 'Écrire à l’équipe KONE.EDUC' }
+  ]]
+] });
+</script><script src="app.js"></script></body></html>
