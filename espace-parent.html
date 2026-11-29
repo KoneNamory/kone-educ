@@ -88,4 +88,25 @@ load();
     fbBanner.innerHTML = todo.map(x => { const k = by[x.course_request_id] || {}; return '<a class="fb-banner" href="avis-premier-cours.html?cours=' + x.course_request_id + '"><span>💬</span><div><b>Comment s’est passé le premier cours de ' + esc(k.subject) + ' de ' + esc(k.student_name) + ' ?</b><small>Répondez en un clic : 👍 ou 👎</small></div><em>Donner mon avis →</em></a>'; }).join('');
   } catch (e) {}
 })();
+</script><script src="espace-nav.js"></script><script>
+KE_espaceNav({ nom: 'Espace parent', question: 'Que voulez-vous faire ?', apres: '#kpis', masquer: ['#kpis', '#fbBanner'], groupes: [
+  ['Le suivi de mes enfants', [
+    { id: 'demandes', titre: 'Mes demandes de cours', icone: '📝', nom: 'Mes demandes de cours', texte: 'Enseignant attribué, séances, comptes rendus', compte: 'count', info: true },
+    { id: 'nextCard', icone: '📅', nom: 'Prochains cours', texte: 'Les prochaines séances prévues' },
+    { id: 'notifications-card', titre: 'Notifications', icone: '🔔', nom: 'Notifications', texte: 'Messages de KONE.EDUC et des enseignants' },
+    { id: 'paiements-card', titre: 'Paiements', icone: '💳', nom: 'Paiements', texte: 'Ce qu’il reste à payer' }
+  ]],
+  ['Raccourcis', [
+    { lien: 'reservation.html', icone: '➕', nom: 'Nouvelle demande', texte: 'Réserver un autre enseignant' },
+    { lien: 'paiements.html', icone: '🧾', nom: 'Factures et reçus', texte: 'Payer et télécharger les reçus' },
+    { lien: 'planning.html', icone: '🗓️', nom: 'Planning des cours', texte: 'Le calendrier complet' },
+    { lien: 'ressources.html', icone: '📚', nom: 'Ressources', texte: 'Fiches et documents partagés' },
+    { lien: 'boutique.html', icone: '🛍️', nom: 'Boutique scolaire', texte: 'Manuels, annales, fournitures' },
+    { lien: 'mes-commandes.html', icone: '📦', nom: 'Mes commandes', texte: 'Suivre mes achats' },
+    { lien: 'mon-profil.html', icone: '👤', nom: 'Mon profil', texte: 'Photo, téléphone, mot de passe' }
+  ]],
+  ['Assistance', [
+    { id: 'aide', titre: 'Besoin d’aide', icone: '💬', nom: 'Besoin d’aide ?', texte: 'Écrire à l’équipe KONE.EDUC' }
+  ]]
+] });
 </script><script src="app.js"></script></body></html>
