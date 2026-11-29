@@ -35,6 +35,11 @@
       "source": "/vendre",
       "destination": "/devenir-vendeur.html",
       "permanent": false
+    },
+    {
+      "source": "/recrutement",
+      "destination": "/candidature-enseignant.html",
+      "permanent": false
     }
   ],
   "headers": [

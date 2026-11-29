@@ -32,3 +32,15 @@ CONSEILS IMPRIMEUR
 - Envoyer les PDF tels quels (cle USB ou WhatsApp), sans les modifier.
 
 Contact : 01 61 70 13 61 (appel et WhatsApp)
+
+10-Affiche-site-prospectus-recrutement
+   - Affiche « site » (bleu nuit) : met en avant www.kone-educ.com et le QR code
+     de reservation. Version avec languettes (papier, a l'abri) et sans languettes
+     (a plastifier pour l'exterieur). A4 et A3.
+   - Prospectus A5 recto-verso. Pour economiser : « 2 par feuille A4 », imprimer
+     en recto-verso (retourner sur le bord court), puis couper au milieu.
+     Papier conseille : couche 135 g (ou 170 g pour un rendu plus rigide).
+   - Recrutement des enseignants (orange) : A4 et A3, avec ou sans languettes,
+     + image 1080x1350 pour WhatsApp, Facebook, Instagram.
+     Le QR code et le lien kone-educ.com/recrutement ouvrent le formulaire de candidature.
+   Pour regenerer ces fichiers : python3 tools/supports-impression.py
