@@ -3309,5 +3309,23 @@ drop policy if exists "Sellers read own shop images" on storage.objects;
 create policy "Sellers read own shop images" on storage.objects for select to authenticated
   using (bucket_id = 'shop-images' and (storage.foldername(name))[1] = auth.uid()::text);
 
+-- ============================================================
+-- Articles : jusqu'à 4 photos supplémentaires ; nouvelle boutique signalée aux administrateurs (cloche)
+-- ============================================================
+alter table public.products add column if not exists photos text[] not null default '{}';
+do $$ begin
+  alter table public.products drop constraint if exists products_photos_max;
+  alter table public.products add constraint products_photos_max check (coalesce(array_length(photos, 1), 0) <= 4);
+end $$;
+create or replace function public.watch_shops() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.raise_alert('warning', 'boutique_creee', 'Nouvelle boutique « ' || new.name || ' » (' || new.commune || ') à valider dans Administration → Boutiques' || case when new.id_doc_path is null then ' – pièce d’identité manquante' else '' end || '. Ses articles ne sont visibles qu’après validation.', new.owner_id, 'shop-' || new.id);
+  end if;
+  return new;
+end;
+$$;
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';
