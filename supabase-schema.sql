@@ -3442,5 +3442,39 @@ create trigger unique_payment_reference before insert or update of payment_ref o
 drop trigger if exists unique_payment_reference on public.teacher_payouts;
 create trigger unique_payment_reference before insert or update of payment_reference on public.teacher_payouts for each row execute function public.unique_payment_reference();
 
+-- ============================================================
+-- Numéros des pièces d'identité (lus automatiquement sur la photo) pour retrouver une personne en cas de besoin
+-- ============================================================
+alter table public.teacher_profiles add column if not exists id_doc_number text check (id_doc_number is null or length(id_doc_number) between 4 and 40);
+alter table public.teacher_profiles add column if not exists id_doc_number_ocr text check (id_doc_number_ocr is null or length(id_doc_number_ocr) <= 40);
+alter table public.shops add column if not exists id_doc_number_ocr text check (id_doc_number_ocr is null or length(id_doc_number_ocr) <= 40);
+create index if not exists teacher_profiles_id_doc_idx on public.teacher_profiles (upper(regexp_replace(coalesce(id_doc_number,''), '[^A-Za-z0-9]', '', 'g')));
+create index if not exists shops_id_doc_idx on public.shops (upper(regexp_replace(coalesce(id_doc_number,''), '[^A-Za-z0-9]', '', 'g')));
+
+-- Alerte si le numéro saisi diffère du numéro lu sur la photo, ou si une même pièce sert à plusieurs comptes
+create or replace function public.watch_id_numbers() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_typed text; v_read text; v_n int; v_who text;
+begin
+  v_typed := upper(regexp_replace(coalesce(new.id_doc_number, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_read := upper(regexp_replace(coalesce(new.id_doc_number_ocr, ''), '[^A-Za-z0-9]', '', 'g'));
+  if tg_table_name = 'shops' then v_who := 'Boutique « ' || new.name || ' »';
+  else v_who := 'Enseignant ' || coalesce((select full_name from public.profiles where id::text = new.id::text), ''); end if;
+  if v_typed <> '' and v_read <> '' and v_typed <> v_read then
+    perform public.raise_alert('warning', 'piece_numero_different', v_who || ' : numéro de pièce saisi (' || v_typed || ') différent du numéro lu sur la photo (' || v_read || '). À vérifier.', null, tg_table_name || '-' || v_typed);
+  end if;
+  if v_typed <> '' then
+    select (select count(*) from public.teacher_profiles t where upper(regexp_replace(coalesce(t.id_doc_number,''), '[^A-Za-z0-9]', '', 'g')) = v_typed and not (tg_table_name = 'teacher_profiles' and t.id::text = new.id::text))
+         + (select count(*) from public.shops s where upper(regexp_replace(coalesce(s.id_doc_number,''), '[^A-Za-z0-9]', '', 'g')) = v_typed and not (tg_table_name = 'shops' and s.id::text = new.id::text)) into v_n;
+    if v_n > 0 then perform public.raise_alert('warning', 'piece_partagee', 'La pièce n° ' || v_typed || ' est déjà enregistrée sur un autre compte (' || v_who || ').', null, 'piece-' || v_typed); end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_id_numbers on public.teacher_profiles;
+create trigger watch_id_numbers after insert or update of id_doc_number, id_doc_number_ocr on public.teacher_profiles for each row execute function public.watch_id_numbers();
+drop trigger if exists watch_id_numbers on public.shops;
+create trigger watch_id_numbers after insert or update of id_doc_number, id_doc_number_ocr on public.shops for each row execute function public.watch_id_numbers();
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

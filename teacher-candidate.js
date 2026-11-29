@@ -84,6 +84,7 @@ async function loadDossier() {
     pick(f.subject, data.subject, f.otherSubject);
     if (data.experience) f.experience.value = data.experience;
     if (data.experience_years != null && f.experienceYears) f.experienceYears.value = data.experience_years;
+    if (data.id_doc_number && f.idDocNumber) f.idDocNumber.value = data.id_doc_number;
     if (data.format) f.format.value = data.format;
     if (data.location) f.location.value = data.location;
     if (data.bio) f.bio.value = data.bio;
@@ -135,7 +136,7 @@ teacherForm.addEventListener('submit', async function (event) {
     if (profileSave.error) throw new Error('enregistrement de votre profil refusé (' + profileSave.error.message + ')');
     if (existing && existing.role !== 'teacher') throw new Error('ce compte est enregistré comme ' + (existing.role === 'parent' ? 'Parent' : existing.role) + ' : utilisez un compte Enseignant');
 
-    const row = { id: user.id, degree, subject, experience: form.get('experience'), availability: days.join(', '), location: form.get('location'), levels: levels.join(', '), format: form.get('format'), bio: form.get('bio'), preparations: Array.from(document.querySelectorAll('input[name="preparations"]:checked')).map(x => x.value).join(', ') || null, education_systems: Array.from(document.querySelectorAll('input[name="systems"]:checked')).map(x => x.value).join(', ') || null, experience_years: form.get('experienceYears') === '' || form.get('experienceYears') == null ? null : Number(form.get('experienceYears')) };
+    const row = { id: user.id, degree, subject, experience: form.get('experience'), availability: days.join(', '), location: form.get('location'), levels: levels.join(', '), format: form.get('format'), bio: form.get('bio'), preparations: Array.from(document.querySelectorAll('input[name="preparations"]:checked')).map(x => x.value).join(', ') || null, education_systems: Array.from(document.querySelectorAll('input[name="systems"]:checked')).map(x => x.value).join(', ') || null, id_doc_number: (form.get('idDocNumber') || '').trim() || null, id_doc_number_ocr: window.KE_ID_OCR || null, experience_years: form.get('experienceYears') === '' || form.get('experienceYears') == null ? null : Number(form.get('experienceYears')) };
     // Envoi des documents : la photo dans « avatars » (public), le reste dans « teacher-files » (privé)
     for (const name of Object.keys(FILES)) {
       const file = form.get(name);
@@ -161,3 +162,5 @@ teacherForm.addEventListener('submit', async function (event) {
     button.disabled = false;
   }
 });
+// Lecture automatique du numéro sur la photo de la pièce d'identité
+if (window.KE_bindIdOcr) KE_bindIdOcr(document.querySelector('input[name="idDoc"]'), document.querySelector('input[name="idDocNumber"]'), n => { window.KE_ID_OCR = n || null; });

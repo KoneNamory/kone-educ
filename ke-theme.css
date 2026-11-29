@@ -192,3 +192,4 @@ main .dv-final a:not(.dv-btn),main .cta a:not(.button){color:#ffb36b!important}
 .ke-paynow span{font:800 16px "DM Sans",sans-serif}.ke-paynow small{color:#c3d3f1;font-size:12.5px;font-weight:600}
 .ke-paynow:hover{transform:translateY(-1px)}.ke-paynow:disabled{opacity:.7}
 .ke-paystrict{margin:6px 0 0;padding:10px 12px;border-radius:12px;background:#eefaf2;color:#11743a;font-size:13.5px;font-weight:700}
+.ke-ocr{display:block;margin-top:6px;color:#11743a;font-weight:700;font-size:13px}

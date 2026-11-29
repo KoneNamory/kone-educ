@@ -143,6 +143,9 @@ dialog.rs-acc::backdrop{background:rgba(11,29,59,.6);backdrop-filter:blur(3px)}
 .rs-acc-msg{min-height:20px;margin:10px 0 0!important;color:#b42318!important;font-weight:700}
 .rs-acc-go{margin-top:6px;padding:16px!important;border-radius:16px!important;background:linear-gradient(135deg,#fa7518,#ff9a3d)!important;font:800 16px "DM Sans",sans-serif!important;box-shadow:0 14px 30px rgba(250,117,24,.35)!important}
 .rs-acc-note{margin:12px 0 0!important;text-align:center;font-size:13px!important}
+.rs-guest{display:flex;gap:12px;align-items:flex-start;margin:14px 30px 4px;padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,#fff4ea,#ffe9d6);border:1px solid #ffd2ad}
+.rs-guest>span{font-size:26px}.rs-guest p{margin:0;color:#3c4b6b;font-size:14.5px;line-height:1.55}.rs-guest a{color:#c2530a;font-weight:800}
+@media(max-width:860px){.rs-guest{margin:12px 14px 4px}}
 </style></head>
 <body>
   <header class="ke-header"><nav class="ke-nav" aria-label="Navigation principale"><a class="ke-brand" href="index.html"><img src="assets/logo/kone-educ-embleme.jpg" alt="" width="42" height="42"><span>KONE.<b>EDUC</b></span></a><button class="ke-burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false">☰</button><div class="ke-menu"><div class="ke-links"><a href="index.html">Accueil</a><a href="services.html">Services</a><a href="preparation-concours.html">Concours</a><a href="enseignants.html">Enseignants</a><a href="tarifs.html">Tarifs</a><a href="boutique.html">Boutique</a><a href="a-propos.html">À propos</a><a href="conseils.html">Conseils</a><a href="contact.html">Contact</a></div><div class="ke-actions"><a class="ke-btn" href="connexion.html">Se connecter</a><a class="ke-btn fill" href="reservation.html">Réserver un cours</a></div></div></nav></header>
@@ -211,7 +214,14 @@ dialog.rs-acc::backdrop{background:rgba(11,29,59,.6);backdrop-filter:blur(3px)}
     // Les demandes de cours se font uniquement avec un compte Parent ; on préremplit ses coordonnées
     (async function checkAccount() {
       const { data: { user } } = await bookingClient.auth.getUser();
-      if (!user) return;
+      if (!user) {
+        // Visiteur : il peut tout remplir sans compte ; l'espace parent est créé à la fin, juste avant l'enregistrement
+        const f0 = document.getElementById('booking-form'), g = document.createElement('div');
+        g.className = 'rs-guest'; g.innerHTML = '<span>👋</span><p><b>Pas encore de compte ? Aucun problème.</b> Remplissez votre demande librement : à la fin, nous vous demanderons simplement de créer votre <b>espace parent gratuit</b> pour l’enregistrer. <a href="connexion.html?redirect=reservation.html">Déjà inscrit ? Se connecter</a></p>';
+        f0.parentNode.insertBefore(g, f0);
+        const sb = f0.querySelector('button[type=submit]'); if (sb) sb.textContent = 'Continuer : créer mon espace parent et envoyer →';
+        return;
+      }
       const { data: prof } = await bookingClient.from('profiles').select('full_name, phone, role').eq('id', user.id).maybeSingle();
       const bookingForm = document.getElementById('booking-form');
       if (prof && prof.role !== 'parent') {
