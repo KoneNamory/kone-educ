@@ -3327,5 +3327,120 @@ begin
 end;
 $$;
 
+-- ============================================================
+-- Versements en un clic (transfert mobile money CinetPay) aux enseignants et aux vendeurs
+-- et protection contre les fausses références de paiement
+-- ============================================================
+alter table public.teacher_profiles add column if not exists payout_operator text check (payout_operator is null or payout_operator in ('wave','orange_money','mtn_money','moov_money'));
+alter table public.teacher_profiles add column if not exists payout_phone text check (payout_phone is null or length(regexp_replace(payout_phone, '\D', '', 'g')) between 8 and 15);
+alter table public.orders add column if not exists settled_at timestamptz;
+alter table public.orders add column if not exists settled_ref text check (settled_ref is null or length(settled_ref) <= 100);
+
+create table if not exists public.payout_transfers (
+  id bigint generated always as identity primary key,
+  tx text not null unique,
+  kind text not null check (kind in ('enseignant','vendeur')),
+  source_id bigint not null,
+  amount integer not null check (amount > 0),
+  operator text not null,
+  phone text not null,
+  beneficiary text,
+  status text not null default 'created' check (status in ('created','sent','paid','failed')),
+  provider_ref text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+alter table public.payout_transfers enable row level security;
+grant select on public.payout_transfers to authenticated;
+drop policy if exists "Admins read transfers" on public.payout_transfers;
+create policy "Admins read transfers" on public.payout_transfers for select to authenticated using (public.is_admin());
+
+-- Préparation d'un versement (serveur de paiement uniquement) : bénéficiaire et montant lus dans la base
+create or replace function public.prepare_transfer(p_kind text, p_id bigint, p_admin uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_amount int; v_op text; v_phone text; v_name text; v_tx text;
+begin
+  if not exists (select 1 from public.profiles where id = p_admin and role = 'admin') then raise exception 'Réservé à l’administration'; end if;
+  if exists (select 1 from public.payout_transfers where kind = p_kind and source_id = p_id and status in ('created','sent','paid') and created_at > now() - interval '30 minutes') then
+    raise exception 'Un versement est déjà en cours pour cette ligne : attendez sa confirmation';
+  end if;
+  if p_kind = 'enseignant' then
+    select tp_.amount, t.payout_operator, t.payout_phone, tp_.teacher_name into v_amount, v_op, v_phone, v_name
+    from public.teacher_payouts tp_ left join public.teacher_profiles t on t.id = tp_.teacher_id
+    where tp_.id = p_id and tp_.status = 'due';
+  elsif p_kind = 'vendeur' then
+    select o.total - coalesce(o.commission, 0),
+           case when s.momo_wave is not null then 'wave' when s.momo_orange is not null then 'orange_money' when s.momo_mtn is not null then 'mtn_money' when s.momo_moov is not null then 'moov_money' end,
+           coalesce(s.momo_wave, s.momo_orange, s.momo_mtn, s.momo_moov), s.name
+      into v_amount, v_op, v_phone, v_name
+    from public.orders o join public.shops s on s.id = o.shop_id
+    where o.id = p_id and o.payment_status = 'paid' and o.settled_at is null and o.payment_ref like 'En ligne%';
+  else raise exception 'Type invalide'; end if;
+  if v_amount is null then raise exception 'Versement introuvable ou déjà réglé'; end if;
+  if v_op is null or v_phone is null then raise exception 'Numéro mobile money du bénéficiaire manquant'; end if;
+  v_tx := 'KV' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 14));
+  insert into public.payout_transfers (tx, kind, source_id, amount, operator, phone, beneficiary, status, created_by)
+  values (v_tx, p_kind, p_id, v_amount, v_op, regexp_replace(v_phone, '\D', '', 'g'), v_name, 'sent', p_admin);
+  return jsonb_build_object('tx', v_tx, 'amount', v_amount, 'operator', v_op, 'phone', regexp_replace(v_phone, '\D', '', 'g'), 'name', v_name);
+end;
+$$;
+revoke execute on function public.prepare_transfer(text, bigint, uuid) from public, anon, authenticated;
+
+-- Confirmation du versement (serveur de paiement uniquement, après vérification auprès de CinetPay) → reçu
+create or replace function public.confirm_transfer(p_tx text, p_ok boolean, p_ref text)
+returns text language plpgsql security definer set search_path = public as $$
+declare v public.payout_transfers;
+begin
+  select * into v from public.payout_transfers where tx = p_tx for update;
+  if v.id is null then return 'inconnu'; end if;
+  if v.status = 'paid' then return 'deja'; end if;
+  if not p_ok then
+    update public.payout_transfers set status = 'failed', provider_ref = p_ref, done_at = now() where id = v.id;
+    perform public.raise_alert('warning', 'versement_echec', 'Versement ' || p_tx || ' de ' || v.amount || ' FCFA à ' || coalesce(v.beneficiary, '?') || ' non abouti : vérifiez le solde CinetPay et le numéro.', null, p_tx);
+    return 'echec';
+  end if;
+  update public.payout_transfers set status = 'paid', provider_ref = p_ref, done_at = now() where id = v.id;
+  if v.kind = 'enseignant' then
+    update public.teacher_payouts set status = 'paid', payment_method = v.operator, payment_reference = left('Transfert ' || coalesce(p_ref, p_tx), 100), paid_at = now() where id = v.source_id;
+  else
+    update public.orders set settled_at = now(), settled_ref = left('Transfert ' || coalesce(p_ref, p_tx), 100) where id = v.source_id;
+    insert into public.notifications (recipient_id, title, body, link)
+    select s.owner_id, 'Versement reçu 💸', 'KONE.EDUC vous a versé ' || v.amount || ' FCFA pour la commande ' || o.ref || ' payée en ligne.', 'espace-vendeur.html'
+    from public.orders o join public.shops s on s.id = o.shop_id where o.id = v.source_id;
+  end if;
+  return 'ok';
+end;
+$$;
+revoke execute on function public.confirm_transfer(text, boolean, text) from public, anon, authenticated;
+
+-- Anti-arnaque : une référence de transaction ne peut servir qu'une seule fois sur tout le site
+create or replace function public.unique_payment_reference() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_ref text; v_n int;
+begin
+  if tg_table_name = 'invoices' then v_ref := new.payment_reference;
+  elsif tg_table_name = 'orders' then v_ref := new.payment_ref;
+  else v_ref := new.payment_reference; end if;
+  if v_ref is null or length(trim(v_ref)) < 4 or v_ref ilike 'En ligne%' or v_ref ilike 'Transfert%' then return new; end if;
+  v_ref := upper(regexp_replace(v_ref, '[^A-Za-z0-9]', '', 'g'));
+  select (select count(*) from public.invoices where upper(regexp_replace(coalesce(payment_reference,''), '[^A-Za-z0-9]', '', 'g')) = v_ref and not (tg_table_name = 'invoices' and id = new.id))
+       + (select count(*) from public.orders where upper(regexp_replace(coalesce(payment_ref,''), '[^A-Za-z0-9]', '', 'g')) = v_ref and not (tg_table_name = 'orders' and id = new.id))
+       + (select count(*) from public.teacher_payouts where upper(regexp_replace(coalesce(payment_reference,''), '[^A-Za-z0-9]', '', 'g')) = v_ref and not (tg_table_name = 'teacher_payouts' and id = new.id))
+    into v_n;
+  if v_n > 0 then
+    perform public.raise_alert('danger', 'reference_reutilisee', 'Référence de paiement « ' || v_ref || ' » déjà utilisée : tentative refusée (possible fraude).', auth.uid(), v_ref);
+    raise exception 'Cette référence de transaction a déjà été utilisée. Vérifiez le SMS de confirmation de votre paiement.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists unique_payment_reference on public.invoices;
+create trigger unique_payment_reference before insert or update of payment_reference on public.invoices for each row execute function public.unique_payment_reference();
+drop trigger if exists unique_payment_reference on public.orders;
+create trigger unique_payment_reference before insert or update of payment_ref on public.orders for each row execute function public.unique_payment_reference();
+drop trigger if exists unique_payment_reference on public.teacher_payouts;
+create trigger unique_payment_reference before insert or update of payment_reference on public.teacher_payouts for each row execute function public.unique_payment_reference();
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

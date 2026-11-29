@@ -28,6 +28,8 @@
       select: function (c) { if (op === 'select') cols = c || '*'; return q; },
       eq: function (k, v) { filters.push([k, v]); return q; },
       neq: function (k, v) { filters.push([k, v, 'neq']); return q; },
+      is: function (k, v) { filters.push([k, v, 'is']); return q; },
+      like: function (k, v) { filters.push([k, v, 'like']); return q; },
       in: function (k, v) { filters.push([k, v, 'in']); return q; },
       not: function (k, op, v) { filters.push([k, v, 'not_' + op]); return q; },
       gte: function (k, v) { filters.push([k, v, 'gte']); return q; },
@@ -50,6 +52,8 @@
       if (f[2] === 'neq') return String(a) !== String(b);
       if (f[2] === 'in') return b.map(String).indexOf(String(a)) >= 0;
       if (f[2] === 'not_is') return b === null ? a != null : String(a) !== String(b);
+      if (f[2] === 'is') return b === null ? a == null : a === b;
+      if (f[2] === 'like') { var re = new RegExp('^' + String(b).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*') + '$'); return a != null && re.test(String(a)); }
       if (a == null) return false;
       return f[2] === 'gte' ? String(a) >= String(b) : f[2] === 'gt' ? String(a) > String(b) : f[2] === 'lte' ? String(a) <= String(b) : String(a) < String(b); }); }
     function run() {

@@ -23,6 +23,22 @@
   };
   // Les boutons n'apparaissent que si le paiement en ligne est activé
   window.KE_showPayButtons = function (root) {
-    KE_onlinePayment().then(function (on) { (root || document).querySelectorAll('.ke-paynow-slot').forEach(function (s) { if (on && !s.dataset.done) { s.dataset.done = '1'; s.innerHTML = KE_payButton(s.dataset.kind, s.dataset.id, s.dataset.amount); } }); });
+    KE_onlinePayment().then(function (on) {
+      (root || document).querySelectorAll('.ke-paynow-slot').forEach(function (s) {
+        if (!on || s.dataset.done) return; s.dataset.done = '1'; s.innerHTML = KE_payButton(s.dataset.kind, s.dataset.id, s.dataset.amount);
+        // Mode strict : quand le paiement en ligne est actif, plus de déclaration manuelle de référence (anti-arnaque)
+        var manuel = s.nextElementSibling; if (manuel && (manuel.classList.contains('p-pay') || manuel.classList.contains('c-momo'))) { manuel.hidden = true; s.insertAdjacentHTML('beforeend', '<p class="ke-paystrict">🔒 Pour votre sécurité, le paiement se fait uniquement en ligne : le reçu est délivré automatiquement après confirmation de l’opérateur.</p>'); }
+      });
+    });
+  };
+  // Administration : verser en un clic à un enseignant ou à un vendeur (transfert mobile money)
+  window.KE_payout = async function (btn, kind, id) {
+    if (!confirm('Envoyer maintenant ce versement par mobile money ? L’argent part du compte KONE.EDUC chez CinetPay.')) return;
+    btn.disabled = true; var old = btn.textContent; btn.textContent = 'Envoi…';
+    try {
+      var r = await client().functions.invoke('versement-envoyer', { body: { kind: kind, id: id } }); var d = r.data || {};
+      if (r.error || !d.ok) throw new Error(d.error || (r.error && r.error.message) || 'Versement impossible');
+      alert('✓ ' + d.message); btn.textContent = '⏳ Envoyé';
+    } catch (e) { alert('Versement non envoyé : ' + (e.message || e)); btn.disabled = false; btn.textContent = old; }
   };
 })();
