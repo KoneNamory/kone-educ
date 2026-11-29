@@ -3304,5 +3304,10 @@ $$;
 drop trigger if exists limit_course_requests on public.course_requests;
 create trigger limit_course_requests before insert on public.course_requests for each row execute function public.limit_course_requests();
 
+-- Images de boutique : chacun peut relire ses propres fichiers (nécessaire pour remplacer un logo ou une photo)
+drop policy if exists "Sellers read own shop images" on storage.objects;
+create policy "Sellers read own shop images" on storage.objects for select to authenticated
+  using (bucket_id = 'shop-images' and (storage.foldername(name))[1] = auth.uid()::text);
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';
