@@ -65,7 +65,7 @@ await p.click('form button');await p.waitForTimeout(800);
 step('Inscription enseignant → candidature',p.url().endsWith('candidature-enseignant.html'),p.url().split('/').pop());
 await go('espace-enseignant.html');step('Espace enseignant sans dossier : invitation à le compléter, sans erreur',!(await p.textContent('#message')).includes('Erreur')&&(await p.locator('#profile a[href="candidature-enseignant.html"]').count())===1&&await p.locator('#availabilityCard').isHidden(),(await p.textContent('#message')));
 await go('candidature-enseignant.html');
-await p.fill('input[name=name]','Yao Kouassi');await p.fill('input[name=phone]','0500112233');await p.fill('input[name=email]','yao@test.ci');await p.fill('input[name=location]','Cocody, Bingerville');
+await p.fill('input[name=name]','Yao Kouassi');await p.fill('input[name=phone]','0500112233');await p.fill('input[name=email]','yao@test.ci');await p.fill('input[name=location]','Cocody, Bingerville');await p.fill('input[name=idDocNumber]','CI001234567');
 for(const s of ['degree','subject','experience','format']){const o=await p.$$eval('select[name='+s+'] option',o=>o.map(x=>x.value).filter(v=>v&&v!=='other'));await p.selectOption('select[name='+s+']',o[0])}
 await tick('input[name=levels][value=Collège]');await tick('input[name=levels][value=Lycée]');await p.fill('input[name=experienceYears]','5');await tick('input[name=systems][value="Système français"]');
 await p.fill('textarea[name=bio]','Professeur de mathématiques depuis 5 ans.');await tick('input[name=days][value=Mercredi]');
@@ -102,7 +102,7 @@ await p.evaluate(()=>userDialog.close());
 const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#exportBtn')]);const saved=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
 step('Sauvegarde : export complet téléchargé',dl.suggestedFilename().startsWith('kone-educ-sauvegarde-')&&Array.isArray(saved.tables.profiles)&&saved.tables.profiles.length>=3&&Array.isArray(saved.tables.teacher_profiles),dl.suggestedFilename());
 step('Journal des actions affiché',(await p.locator('#auditList').count())===1&&!(await p.textContent('#auditList')).includes('Chargement'));
-step('Admin : dossier complet et documents',(await p.textContent('#teachers')).includes('Dossier complet')&&(await p.locator('#teachers .doc').count())===3);
+step('Admin : dossier complet et documents',(await p.textContent('#teachers')).includes('Dossier complet')&&(await p.locator('#teachers .doc').count())===4&&(await p.textContent('#teachers')).includes('CI001234567'));
 await p.locator('#teachers .doc').first().click();await p.waitForTimeout(400);step('Admin : ouverture d’un document privé',JSON.parse(await p.evaluate(()=>localStorage.getItem('__ke_log'))).some(o=>o[0]==='signedUrl'&&o[1]==='teacher-files'));
 await p.click('#teachers button:has-text("Valider")');await p.waitForTimeout(500);
 d=await db();step('Validation de l’enseignant',d.teacher_profiles[0].approved===true);
