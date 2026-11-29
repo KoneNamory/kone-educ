@@ -61,7 +61,7 @@ async function load() {
 function render() {
   const open = offers.filter(o => o.request_status === 'pending' && !o.my_status);
   const mine = offers.filter(o => o.my_status);
-  const match = open.filter(o => norm(o.subject) === mySubject);
+  const match = open.filter(o => String(o.subject || '').split(',').map(norm).includes(mySubject));
   message.textContent = open.length ? open.length + ' offre(s) ouverte(s)' + (match.length ? ', dont ' + match.length + ' dans votre matière.' : '.') : 'Aucune offre ouverte pour le moment. Vous serez prévenu dès qu’une famille cherche un enseignant dans votre matière.';
   const g = id => document.getElementById(id);
   const prev = { s: g('fSubject') ? g('fSubject').value : '', c: g('fCommune') ? g('fCommune').value : '', f: g('fFormat') ? g('fFormat').value : '', m: g('fMine') ? g('fMine').checked : false };
@@ -71,7 +71,7 @@ function render() {
     + '<div class="o-bar"><div class="o-tabs" role="tablist"><button role="tab" aria-selected="' + (tab === 'open') + '" onclick="tab=\'open\';render()">Offres ouvertes (' + open.length + ')</button><button role="tab" aria-selected="' + (tab === 'mine') + '" onclick="tab=\'mine\';render()">Mes candidatures (' + mine.length + ')</button><button role="tab" aria-selected="' + (tab === 'ecoles') + '" onclick="tab=\'ecoles\';render()">🏫 Offres d’écoles (' + schools.filter(x => x.status === 'open').length + ')</button></div>'
     + (tab === 'open' ? '<div class="o-filters"><select id="fSubject" aria-label="Matière" onchange="render()">' + opts(['Toutes les matières'].concat(uniq(o => o.subject)), prev.s) + '</select><select id="fCommune" aria-label="Commune" onchange="render()">' + opts(['Toutes les communes'].concat(uniq(o => commune(o.location))), prev.c) + '</select><select id="fFormat" aria-label="Format" onchange="render()">' + opts(['Tous les formats'].concat(uniq(o => o.format)), prev.f) + '</select><label><input type="checkbox" id="fMine" onchange="render()"' + (prev.m ? ' checked' : '') + '> Ma matière</label></div>' : '') + '</div><div id="offers"></div>';
   const list = tab === 'open'
-    ? open.filter(o => (!prev.s || o.subject === prev.s) && (!prev.c || commune(o.location) === prev.c) && (!prev.f || o.format === prev.f) && (!prev.m || norm(o.subject) === mySubject))
+    ? open.filter(o => (!prev.s || o.subject === prev.s) && (!prev.c || commune(o.location) === prev.c) && (!prev.f || o.format === prev.f) && (!prev.m || String(o.subject || '').split(',').map(norm).includes(mySubject)))
         .sort((a, b) => (norm(b.subject) === mySubject) - (norm(a.subject) === mySubject))
     : mine;
   if (tab === 'ecoles') { document.getElementById('offers').innerHTML = schools.length ? '<div class="o-list">' + schools.map(schoolCard).join('') + '</div>' : '<section class="card d-card"><div class="d-empty"><span class="big">🏫</span><p>Aucune offre d’école pour le moment. Les écoles déposent leurs demandes sur la page « Écoles » de KONE.EDUC : vous serez prévenu(e).</p></div></section>'; return; }
@@ -80,7 +80,7 @@ function render() {
 }
 
 function card(o) {
-  const isMatch = norm(o.subject) === mySubject;
+  const isMatch = String(o.subject || '').split(',').map(norm).includes(mySubject);
   let pill = isMatch ? '<span class="d-pill info">🎯 Votre matière</span>' : '';
   let action = '<button type="button" class="d-btn sm" onclick="openForm=' + o.id + ';render()">Postuler</button>';
   if (o.my_status === 'accepted') { pill = '<span class="d-pill ok">🏆 Candidature retenue</span>'; action = '<a class="d-link" href="espace-enseignant.html">Voir dans mes cours →</a>'; }

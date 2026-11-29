@@ -3,3 +3,4 @@ tests/
 tools/
 supabase-schema.sql
 PLAY-STORE.md
+supabase/

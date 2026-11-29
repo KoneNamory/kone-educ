@@ -18,3 +18,17 @@ window.fillPreparationChecks = function (box, name, checked) {
     }).join('') + '</div>';
   }).join('');
 };
+// Systèmes éducatifs présents en Côte d'Ivoire (réservation, candidature enseignant, administration)
+window.KONE_EDUC_SYSTEMES = [
+  ['ivoirien', '🇨🇮 Système ivoirien', 'Programme national (MENA) : écoles publiques, privées et confessionnelles, CEPE, BEPC, BAC'],
+  ['technique', '🛠️ Technique et professionnel', 'Lycées techniques et formation professionnelle (ETFP) : BT, BEP, CAP, BAC technique'],
+  ['francais', '🇫🇷 Système français', 'Programme de l’Éducation nationale française (lycées français, AEFE, CNED) : brevet, bac français'],
+  ['anglophone', '🌍 Système anglophone / international', 'Écoles britanniques, américaines ou IB : IGCSE, A-Level, SAT, IB'],
+  ['franco-arabe', '🕌 Franco-arabe / islamique', 'Médersas et écoles franco-arabes : arabe, études islamiques et programme national'],
+  ['autre', '➕ Autre système', 'Autre programme (belge, canadien…) : précisez dans les détails']
+];
+window.KONE_EDUC_MATIERES = [
+  ['Mathématiques', '📐'], ['Français', '📖'], ['Anglais', '🇬🇧'], ['Physique-Chimie', '⚗️'], ['SVT', '🌿'], ['Histoire-Géographie', '🗺️'],
+  ['Philosophie', '💭'], ['Espagnol', '🇪🇸'], ['Allemand', '🇩🇪'], ['Arabe', '🕌'], ['Informatique', '💻'], ['Économie', '📈'],
+  ['Comptabilité', '🧮'], ['EDHC', '🤝'], ['Lecture et écriture', '✏️'], ['Aide aux devoirs (toutes matières)', '📚']
+];

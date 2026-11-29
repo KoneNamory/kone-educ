@@ -1,0 +1,7 @@
+# Fonctions serveur KONE.EDUC (Supabase Edge Functions)
+[functions.paiement-creer]
+verify_jwt = true
+
+# Appelée par CinetPay (sans compte utilisateur) : la vérification se fait auprès de CinetPay
+[functions.paiement-notification]
+verify_jwt = false

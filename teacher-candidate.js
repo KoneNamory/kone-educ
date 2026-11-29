@@ -83,10 +83,12 @@ async function loadDossier() {
     pick(f.degree, data.degree, f.otherDegree);
     pick(f.subject, data.subject, f.otherSubject);
     if (data.experience) f.experience.value = data.experience;
+    if (data.experience_years != null && f.experienceYears) f.experienceYears.value = data.experience_years;
     if (data.format) f.format.value = data.format;
     if (data.location) f.location.value = data.location;
     if (data.bio) f.bio.value = data.bio;
     const split = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+    if (data.education_systems) { teacherForm.querySelectorAll('input[name="systems"]').forEach(c => { c.checked = split(data.education_systems).includes(c.value); }); }
     split(data.levels).forEach(v => { const c = teacherForm.querySelector('input[name="levels"][value="' + v + '"]'); if (c) c.checked = true; });
     if (window.fillPreparationChecks && document.getElementById('prepChecks')) fillPreparationChecks(document.getElementById('prepChecks'), 'preparations', data.preparations);
     split(data.availability).forEach(v => { const c = teacherForm.querySelector('input[name="days"][value="' + v + '"]'); if (c) c.checked = true; });
@@ -133,7 +135,7 @@ teacherForm.addEventListener('submit', async function (event) {
     if (profileSave.error) throw new Error('enregistrement de votre profil refusé (' + profileSave.error.message + ')');
     if (existing && existing.role !== 'teacher') throw new Error('ce compte est enregistré comme ' + (existing.role === 'parent' ? 'Parent' : existing.role) + ' : utilisez un compte Enseignant');
 
-    const row = { id: user.id, degree, subject, experience: form.get('experience'), availability: days.join(', '), location: form.get('location'), levels: levels.join(', '), format: form.get('format'), bio: form.get('bio'), preparations: Array.from(document.querySelectorAll('input[name="preparations"]:checked')).map(x => x.value).join(', ') || null };
+    const row = { id: user.id, degree, subject, experience: form.get('experience'), availability: days.join(', '), location: form.get('location'), levels: levels.join(', '), format: form.get('format'), bio: form.get('bio'), preparations: Array.from(document.querySelectorAll('input[name="preparations"]:checked')).map(x => x.value).join(', ') || null, education_systems: Array.from(document.querySelectorAll('input[name="systems"]:checked')).map(x => x.value).join(', ') || null, experience_years: form.get('experienceYears') === '' || form.get('experienceYears') == null ? null : Number(form.get('experienceYears')) };
     // Envoi des documents : la photo dans « avatars » (public), le reste dans « teacher-files » (privé)
     for (const name of Object.keys(FILES)) {
       const file = form.get(name);

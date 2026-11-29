@@ -2978,5 +2978,331 @@ $$;
 revoke execute on function public.course_contract(bigint) from public, anon;
 grant execute on function public.course_contract(bigint) to authenticated;
 
+-- ============================================================
+-- Boutiques : ouvertes aussi aux parents et enseignants, pièce d'identité obligatoire
+-- ============================================================
+alter table public.shops add column if not exists id_doc_type text check (id_doc_type is null or id_doc_type in ('CNI','Passeport','Carte consulaire','Attestation d''identité','Permis de conduire','Carte de séjour'));
+alter table public.shops add column if not exists id_doc_number text check (id_doc_number is null or length(id_doc_number) between 4 and 40);
+alter table public.shops add column if not exists id_doc_path text check (id_doc_path is null or length(id_doc_path) <= 300);
+drop policy if exists "Sellers create own shop" on public.shops;
+create policy "Sellers create own shop" on public.shops for insert to authenticated
+  with check (owner_id = auth.uid() and status = 'pending'
+              and exists (select 1 from public.profiles where id = auth.uid() and role in ('seller','parent','teacher')));
+-- Une boutique ne peut être validée sans pièce d'identité du responsable
+create or replace function public.shop_requires_id() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.status = 'approved' and old.status is distinct from 'approved' and (new.id_doc_path is null or new.id_doc_number is null) then
+    raise exception 'Pièce d’identité du responsable manquante : demandez-la avant de valider la boutique';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists shop_requires_id on public.shops;
+create trigger shop_requires_id before update of status on public.shops for each row execute function public.shop_requires_id();
+-- Nouveaux articles : photo obligatoire (les anciens articles sans photo restent en ligne)
+create or replace function public.product_requires_photo() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.photo_url is null or length(trim(new.photo_url)) = 0 then raise exception 'Ajoutez une photo de l’article'; end if;
+  return new;
+end;
+$$;
+drop trigger if exists product_requires_photo on public.products;
+create trigger product_requires_photo before insert on public.products for each row execute function public.product_requires_photo();
+
+-- ============================================================
+-- Systèmes éducatifs (réservation et profils enseignants)
+-- ============================================================
+alter table public.course_requests add column if not exists education_system text check (education_system is null or length(education_system) <= 60);
+alter table public.teacher_profiles add column if not exists education_systems text check (education_systems is null or length(education_systems) <= 300);
+alter table public.teacher_profiles add column if not exists experience_years integer check (experience_years is null or experience_years between 0 and 60);
+
+-- ============================================================
+-- Surveillance : visites du site et alertes pour l'administration
+-- ============================================================
+create table if not exists public.site_visits (
+  id bigint generated always as identity primary key,
+  visitor text not null check (length(visitor) between 8 and 40),
+  page text not null check (length(page) <= 120),
+  referrer text check (referrer is null or length(referrer) <= 120),
+  device text check (device is null or device in ('mobile','tablette','ordinateur')),
+  user_id uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_visits_at_idx on public.site_visits (created_at desc);
+create index if not exists site_visits_visitor_idx on public.site_visits (visitor, created_at desc);
+alter table public.site_visits enable row level security;
+grant select on public.site_visits to authenticated;
+drop policy if exists "Admins read visits" on public.site_visits;
+create policy "Admins read visits" on public.site_visits for select to authenticated using (public.is_admin());
+
+create table if not exists public.security_alerts (
+  id bigint generated always as identity primary key,
+  level text not null default 'info' check (level in ('info','warning','danger')),
+  kind text not null check (length(kind) <= 60),
+  message text not null check (length(message) <= 600),
+  user_id uuid references public.profiles(id) on delete set null,
+  ref text check (ref is null or length(ref) <= 120),
+  seen boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists security_alerts_at_idx on public.security_alerts (created_at desc);
+alter table public.security_alerts enable row level security;
+grant select, update on public.security_alerts to authenticated;
+drop policy if exists "Admins read alerts" on public.security_alerts;
+create policy "Admins read alerts" on public.security_alerts for select to authenticated using (public.is_admin());
+drop policy if exists "Admins update alerts" on public.security_alerts;
+create policy "Admins update alerts" on public.security_alerts for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Crée une alerte ; les alertes importantes sont aussi envoyées dans la cloche des administrateurs
+create or replace function public.raise_alert(p_level text, p_kind text, p_message text, p_user uuid default null, p_ref text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  -- Pas de doublon pour le même sujet dans l'heure
+  if exists (select 1 from public.security_alerts where kind = p_kind and coalesce(ref,'') = coalesce(p_ref,'') and created_at > now() - interval '1 hour') then return; end if;
+  insert into public.security_alerts (level, kind, message, user_id, ref) values (p_level, left(p_kind, 60), left(p_message, 600), p_user, left(p_ref, 120));
+  if p_level in ('warning','danger') then
+    insert into public.notifications (recipient_id, title, body, link)
+    select p.id, case when p_level = 'danger' then '🚨 Alerte sécurité' else '⚠️ À vérifier' end, left(p_message, 300), 'espace-admin.html#surveillance'
+    from public.profiles p where p.role = 'admin';
+  end if;
+end;
+$$;
+revoke execute on function public.raise_alert(text, text, text, uuid, text) from public, anon, authenticated;
+
+-- Visite d'une page (anonyme) : limitée pour éviter les abus ; un robot qui charge trop de pages est signalé
+create or replace function public.log_visit(p_visitor text, p_page text, p_referrer text default null, p_device text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  if p_visitor is null or length(p_visitor) not between 8 and 40 or p_page is null then return; end if;
+  if exists (select 1 from public.site_visits where visitor = p_visitor and page = left(p_page, 120) and created_at > now() - interval '5 minutes') then return; end if;
+  select count(*) into v_n from public.site_visits where visitor = p_visitor and created_at > now() - interval '1 hour';
+  if v_n >= 120 then
+    perform public.raise_alert('warning', 'robot', 'Visiteur très actif (' || v_n || ' pages en 1 heure) : possible robot ou tentative d’aspiration du site.', null, p_visitor);
+    return;
+  end if;
+  insert into public.site_visits (visitor, page, referrer, device, user_id)
+  values (p_visitor, left(p_page, 120), nullif(left(p_referrer, 120), ''), case when p_device in ('mobile','tablette','ordinateur') then p_device end, auth.uid());
+end;
+$$;
+revoke execute on function public.log_visit(text, text, text, text) from public;
+grant execute on function public.log_visit(text, text, text, text) to anon, authenticated;
+
+-- Déclencheurs d'alertes
+create or replace function public.watch_profiles() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  if new.phone is not null and length(regexp_replace(new.phone, '\D', '', 'g')) >= 8 then
+    select count(*) into v_n from public.profiles where id <> new.id and regexp_replace(coalesce(phone,''), '\D', '', 'g') = regexp_replace(new.phone, '\D', '', 'g');
+    if v_n >= 1 then perform public.raise_alert('warning', 'telephone_partage', 'Le numéro ' || new.phone || ' est utilisé par ' || (v_n + 1) || ' comptes (dont ' || coalesce(new.full_name, '?') || ') : possible compte en double ou usurpation.', new.id, regexp_replace(new.phone, '\D', '', 'g')); end if;
+  end if;
+  if tg_op = 'INSERT' then
+    select count(*) into v_n from public.profiles where created_at > now() - interval '10 minutes';
+    if v_n >= 15 then perform public.raise_alert('danger', 'inscriptions_massives', v_n || ' comptes créés en 10 minutes : possible attaque par robot.', null, to_char(now(), 'YYYY-MM-DD HH24')); end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_profiles on public.profiles;
+create trigger watch_profiles after insert or update of phone on public.profiles for each row execute function public.watch_profiles();
+
+create or replace function public.watch_shops() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.raise_alert('info', 'boutique_creee', 'Nouvelle boutique « ' || new.name || ' » (' || new.commune || ') à vérifier' || case when new.id_doc_path is null then ' – pièce d’identité manquante' else '' end || '.', new.owner_id, 'shop-' || new.id);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_shops on public.shops;
+create trigger watch_shops after insert on public.shops for each row execute function public.watch_shops();
+
+create or replace function public.watch_products() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.price > 0 and (new.price > old.price * 5 or new.price * 5 < old.price) then
+    perform public.raise_alert('warning', 'prix_suspect', 'Prix de « ' || new.name || ' » changé de ' || old.price || ' à ' || new.price || ' FCFA.', null, 'product-' || new.id);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_products on public.products;
+create trigger watch_products after update of price on public.products for each row execute function public.watch_products();
+
+create or replace function public.watch_orders() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  if tg_op = 'INSERT' and new.total >= 200000 then
+    perform public.raise_alert('info', 'grosse_commande', 'Commande ' || new.ref || ' de ' || new.total || ' FCFA par ' || new.buyer_name || '.', new.buyer_id, 'order-' || new.id);
+  end if;
+  if tg_op = 'INSERT' then
+    select count(*) into v_n from public.orders where buyer_id = new.buyer_id and created_at > now() - interval '1 hour';
+    if v_n >= 6 then perform public.raise_alert('warning', 'commandes_rafale', new.buyer_name || ' a passé ' || v_n || ' commandes en 1 heure.', new.buyer_id, 'buyer-' || new.buyer_id); end if;
+  end if;
+  if tg_op = 'UPDATE' and new.status = 'cancelled' and old.status is distinct from 'cancelled' then
+    select count(*) into v_n from public.orders where buyer_id = new.buyer_id and status = 'cancelled' and updated_at > now() - interval '7 days';
+    if v_n >= 3 then perform public.raise_alert('warning', 'annulations', new.buyer_name || ' a annulé ' || v_n || ' commandes en 7 jours.', new.buyer_id, 'cancel-' || new.buyer_id); end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_orders on public.orders;
+create trigger watch_orders after insert or update of status on public.orders for each row execute function public.watch_orders();
+
+create or replace function public.watch_disputes() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.raise_alert('warning', 'litige', 'Litige ouvert sur la commande n° ' || new.order_id || ' (' || new.reason || ').', new.buyer_id, 'dispute-' || new.id);
+  return new;
+end;
+$$;
+drop trigger if exists watch_disputes on public.order_disputes;
+create trigger watch_disputes after insert on public.order_disputes for each row execute function public.watch_disputes();
+
+-- Nettoyage : visites gardées 180 jours
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'kone-educ-visites';
+    perform cron.schedule('kone-educ-visites', '17 3 * * *', $c$delete from public.site_visits where created_at < now() - interval '180 days'$c$);
+  end if;
+exception when others then raise notice 'Nettoyage des visites non programmé (%).', sqlerrm;
+end $$;
+
+-- ============================================================
+-- Paiement en ligne vérifié (CinetPay : Wave, Orange Money, MTN, Moov, carte)
+-- Le reçu n'est créé qu'après confirmation par le serveur de paiement (jamais par le navigateur).
+-- ============================================================
+create table if not exists public.online_payments (
+  id bigint generated always as identity primary key,
+  tx text not null unique,
+  kind text not null check (kind in ('mensualite','commande')),
+  source_id bigint not null,
+  amount integer not null check (amount > 0),
+  user_id uuid references public.profiles(id) on delete set null,
+  status text not null default 'created' check (status in ('created','paid','failed')),
+  provider text not null default 'cinetpay',
+  operator text,
+  provider_ref text,
+  created_at timestamptz not null default now(),
+  paid_at timestamptz
+);
+create index if not exists online_payments_user_idx on public.online_payments (user_id, created_at desc);
+alter table public.online_payments enable row level security;
+grant select on public.online_payments to authenticated;
+drop policy if exists "Payers read own online payments" on public.online_payments;
+create policy "Payers read own online payments" on public.online_payments for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- Interrupteur : le bouton « Payer en ligne » n'apparaît que lorsque le compte marchand est configuré
+create or replace function public.online_payment_enabled() returns boolean
+language sql stable security definer set search_path = public, private as $$
+  select coalesce((select value = 'on' from private.settings where key = 'online_payment'), false);
+$$;
+grant execute on function public.online_payment_enabled() to anon, authenticated;
+create or replace function public.admin_set_online_payment(p_on boolean) returns void
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé à l’administration'; end if;
+  insert into private.settings values ('online_payment', case when p_on then 'on' else 'off' end) on conflict (key) do update set value = excluded.value;
+end;
+$$;
+revoke execute on function public.admin_set_online_payment(boolean) from public, anon;
+grant execute on function public.admin_set_online_payment(boolean) to authenticated;
+
+-- Préparation d'un paiement (appelée uniquement par le serveur de paiement) : le montant vient de la base, jamais du navigateur
+create or replace function public.prepare_online_payment(p_kind text, p_id bigint, p_user uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_amount int; v_label text; v_tx text; v_name text; v_phone text;
+begin
+  if p_kind = 'mensualite' then
+    select i.amount, 'Mensualité ' || to_char(i.month, 'MM/YYYY') into v_amount, v_label from public.invoices i
+    where i.id = p_id and i.parent_id = p_user and i.status in ('unpaid','pending');
+  elsif p_kind = 'commande' then
+    select o.total, 'Commande ' || o.ref into v_amount, v_label from public.orders o
+    where o.id = p_id and o.buyer_id = p_user and o.payment_status <> 'paid' and o.status not in ('cancelled','refused');
+  else raise exception 'Type de paiement invalide'; end if;
+  if v_amount is null then raise exception 'Paiement introuvable ou déjà réglé'; end if;
+  select full_name, phone into v_name, v_phone from public.profiles where id = p_user;
+  v_tx := 'KE' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 14));
+  insert into public.online_payments (tx, kind, source_id, amount, user_id) values (v_tx, p_kind, p_id, v_amount, p_user);
+  return jsonb_build_object('tx', v_tx, 'amount', v_amount, 'label', v_label, 'name', v_name, 'phone', v_phone);
+end;
+$$;
+revoke execute on function public.prepare_online_payment(text, bigint, uuid) from public, anon, authenticated;
+
+-- Confirmation (serveur de paiement uniquement, après vérification auprès de CinetPay) : marque payé et déclenche le reçu
+create or replace function public.confirm_online_payment(p_tx text, p_amount integer, p_operator text, p_ref text, p_ok boolean)
+returns text language plpgsql security definer set search_path = public as $$
+declare v public.online_payments; v_op text;
+begin
+  select * into v from public.online_payments where tx = p_tx for update;
+  if v.id is null then return 'inconnu'; end if;
+  if v.status = 'paid' then return 'deja'; end if;
+  if not p_ok then update public.online_payments set status = 'failed' where id = v.id; return 'echec'; end if;
+  if p_amount is distinct from v.amount then
+    update public.online_payments set status = 'failed', provider_ref = p_ref where id = v.id;
+    perform public.raise_alert('danger', 'paiement_montant', 'Paiement en ligne ' || p_tx || ' : montant reçu ' || coalesce(p_amount::text, '?') || ' FCFA au lieu de ' || v.amount || ' FCFA. Reçu bloqué.', v.user_id, p_tx);
+    return 'montant';
+  end if;
+  v_op := case when p_operator ilike '%wave%' then 'wave' when p_operator ilike '%om%' or p_operator ilike '%orange%' then 'orange_money'
+               when p_operator ilike '%mtn%' or p_operator ilike '%momo%' then 'mtn_money' when p_operator ilike '%moov%' or p_operator ilike '%flooz%' then 'moov_money' end;
+  update public.online_payments set status = 'paid', operator = p_operator, provider_ref = p_ref, paid_at = now() where id = v.id;
+  if v.kind = 'mensualite' then
+    update public.invoices set status = 'paid', payment_method = v_op, payment_reference = left('En ligne ' || coalesce(p_ref, p_tx), 100), paid_at = now() where id = v.source_id;
+  else
+    update public.orders set payment_status = 'paid', payment_operator = v_op, payment_ref = left('En ligne ' || coalesce(p_ref, p_tx), 60), updated_at = now() where id = v.source_id;
+  end if;
+  insert into public.notifications (recipient_id, title, body, link)
+  values (v.user_id, 'Paiement confirmé ✓', 'Votre paiement de ' || v.amount || ' FCFA est confirmé. Votre reçu est disponible.', case when v.kind = 'mensualite' then 'paiements.html' else 'mes-commandes.html' end);
+  return 'ok';
+end;
+$$;
+revoke execute on function public.confirm_online_payment(text, integer, text, text, boolean) from public, anon, authenticated;
+
+-- ============================================================
+-- Protection contre les envois en masse (robots) : inscriptions, messages, demandes
+-- ============================================================
+create or replace function public.anti_flood() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_n int; v_max int := tg_argv[0]::int; v_min int := tg_argv[1]::int;
+begin
+  execute format('select count(*) from %I.%I where created_at > now() - make_interval(mins => %s)', tg_table_schema, tg_table_name, v_min) into v_n;
+  if v_n >= v_max then
+    perform public.raise_alert('danger', 'flood_' || tg_table_name, v_n || ' enregistrements dans « ' || tg_table_name || ' » en ' || v_min || ' minutes : envoi bloqué (possible attaque par robot).', null, tg_table_name || to_char(now(), 'YYYYMMDDHH24'));
+    raise exception 'Trop de demandes en ce moment. Réessayez dans quelques minutes.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists anti_flood on public.profiles;
+create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('40', '10');
+drop trigger if exists anti_flood on public.contact_messages;
+create trigger anti_flood before insert on public.contact_messages for each row execute function public.anti_flood('25', '10');
+drop trigger if exists anti_flood on public.school_requests;
+create trigger anti_flood before insert on public.school_requests for each row execute function public.anti_flood('20', '10');
+drop trigger if exists anti_flood on public.course_requests;
+create trigger anti_flood before insert on public.course_requests for each row execute function public.anti_flood('60', '10');
+drop trigger if exists anti_flood on public.orders;
+create trigger anti_flood before insert on public.orders for each row execute function public.anti_flood('80', '10');
+
+-- Un même compte ne peut pas déposer plus de 10 demandes de cours par jour
+create or replace function public.limit_course_requests() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.parent_id is not null and (select count(*) from public.course_requests where parent_id = new.parent_id and created_at > now() - interval '1 day') >= 10 then
+    perform public.raise_alert('warning', 'demandes_rafale', 'Un compte a dépassé 10 demandes de cours en 24 h.', new.parent_id, 'cr-' || new.parent_id);
+    raise exception 'Limite atteinte : 10 demandes par jour. Contactez-nous sur WhatsApp si besoin.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists limit_course_requests on public.course_requests;
+create trigger limit_course_requests before insert on public.course_requests for each row execute function public.limit_course_requests();
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

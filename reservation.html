@@ -112,6 +112,37 @@ main#top{width:100%!important;max-width:none!important;padding:0 0 70px!importan
 .rs-shake{animation:rsShake .4s}@keyframes rsShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 @media(max-width:860px){.intro{grid-template-columns:1fr!important;padding:20px 14px 0}.intro::before{height:520px;border-radius:0 0 28px 28px}.intro>section:first-child{position:relative;top:0;padding:24px 20px}.intro .steps{display:none}.form-card>h2,.form-card>p{padding:0 18px}#booking-form{padding:4px 14px 20px}.rs-prog{padding:12px 18px;top:62px}#booking-form fieldset{padding:16px!important}}
 @media (prefers-reduced-motion:reduce){#booking-form fieldset{animation:none}}
+
+.rs-hint{font-weight:600;color:#5b6884;font-size:12.5px}
+.rs-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:8px}
+.rs-check{position:relative;display:block;cursor:pointer}
+.rs-check input{position:absolute;opacity:0;width:1px;height:1px}
+.rs-check span{display:flex;align-items:center;gap:9px;padding:11px 12px 11px 42px;border:1.5px solid #dbe5f5;border-radius:14px;background:#fff;color:#26324d;font-weight:700;font-size:14px;line-height:1.25;transition:all .15s;position:relative}
+.rs-check span::before{content:"";position:absolute;left:12px;top:50%;width:20px;height:20px;margin-top:-10px;border:2px solid #b9c7df;border-radius:7px;background:#fff;transition:all .15s}
+.rs-check span i{font-style:normal;font-size:17px}
+.rs-check:hover span{border-color:#9fbcf3;transform:translateY(-1px);box-shadow:0 8px 18px rgba(21,61,140,.08)}
+.rs-check input:checked+span{border-color:#1559eb;background:#f2f7ff;color:#0f1b37;box-shadow:0 8px 20px rgba(21,89,235,.15)}
+.rs-check input:checked+span::before{border-color:transparent;background:linear-gradient(135deg,#1559eb,#3d7bff) center/14px no-repeat;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E"),linear-gradient(135deg,#1559eb,#3d7bff)}
+.rs-check input:focus-visible+span{outline:3px solid rgba(250,117,24,.5);outline-offset:2px}
+/* Jours : même style de case moderne */
+#booking-form .choice input[type=checkbox]+span{position:relative;padding-left:36px!important}
+#booking-form .choice input[type=checkbox]+span::before{content:"";position:absolute;left:12px;top:50%;width:16px;height:16px;margin-top:-8px;border:2px solid #b9c7df;border-radius:5px;background:#fff}
+#booking-form .choice input[type=checkbox]:checked+span::before{border-color:#fff;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231559eb' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/12px no-repeat}
+dialog.rs-acc{width:min(480px,calc(100% - 24px));padding:0;border:0;border-radius:26px;box-shadow:0 40px 100px rgba(3,10,30,.5);font-family:"DM Sans",sans-serif;color:#0f1b37}
+dialog.rs-acc::backdrop{background:rgba(11,29,59,.6);backdrop-filter:blur(3px)}
+.rs-acc form{position:relative;padding:28px}
+.rs-acc-x{position:absolute;right:14px;top:14px;width:36px!important;height:36px;padding:0!important;border:0;border-radius:50%;background:#f1f5fd!important;color:#0f1b37!important;box-shadow:none!important}
+.rs-acc-ic{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,#fff4ea,#ffe0c4);font-size:28px}
+.rs-acc h2{margin:12px 0 6px;font:800 22px Manrope,sans-serif;letter-spacing:-.5px}.rs-acc p{margin:0 0 14px;color:#5b6884;line-height:1.55;font-size:14.5px}
+.rs-acc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;padding:5px;border-radius:14px;background:#f1f5fd}
+.rs-acc-tabs button{padding:10px!important;border:0;border-radius:10px;background:none!important;color:#3c4b6b!important;font:800 14px "DM Sans",sans-serif!important;box-shadow:none!important}
+.rs-acc-tabs button.on{background:#fff!important;color:#1559eb!important;box-shadow:0 4px 12px rgba(21,61,140,.12)!important}
+.rs-acc label{display:block;margin-top:12px;font-weight:700;font-size:13.5px}
+.rs-acc input{width:100%;margin-top:6px;padding:13px 14px;border:1.5px solid #dbe5f5;border-radius:14px;background:#f8fafe;font:inherit;font-size:15px}
+.rs-acc input:focus{outline:none;border-color:#1559eb;background:#fff;box-shadow:0 0 0 4px rgba(21,89,235,.12)}
+.rs-acc-msg{min-height:20px;margin:10px 0 0!important;color:#b42318!important;font-weight:700}
+.rs-acc-go{margin-top:6px;padding:16px!important;border-radius:16px!important;background:linear-gradient(135deg,#fa7518,#ff9a3d)!important;font:800 16px "DM Sans",sans-serif!important;box-shadow:0 14px 30px rgba(250,117,24,.35)!important}
+.rs-acc-note{margin:12px 0 0!important;text-align:center;font-size:13px!important}
 </style></head>
 <body>
   <header class="ke-header"><nav class="ke-nav" aria-label="Navigation principale"><a class="ke-brand" href="index.html"><img src="assets/logo/kone-educ-embleme.jpg" alt="" width="42" height="42"><span>KONE.<b>EDUC</b></span></a><button class="ke-burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false">☰</button><div class="ke-menu"><div class="ke-links"><a href="index.html">Accueil</a><a href="services.html">Services</a><a href="preparation-concours.html">Concours</a><a href="enseignants.html">Enseignants</a><a href="tarifs.html">Tarifs</a><a href="boutique.html">Boutique</a><a href="a-propos.html">À propos</a><a href="conseils.html">Conseils</a><a href="contact.html">Contact</a></div><div class="ke-actions"><a class="ke-btn" href="connexion.html">Se connecter</a><a class="ke-btn fill" href="reservation.html">Réserver un cours</a></div></div></nav></header>
@@ -126,7 +157,7 @@ main#top{width:100%!important;max-width:none!important;padding:0 0 70px!importan
       </section>
       <section class="form-card" aria-labelledby="form-title"><h2 id="form-title">Réserver un enseignant</h2><p>Les champs marqués d’un <span aria-hidden="true">*</span> sont obligatoires.</p>
         <div class="rs-prog" aria-hidden="true"><span class="bar"><i id="rsBar"></i></span><b id="rsPct">0 % complété</b></div><form id="booking-form">
-          <fieldset><legend>Pour l’élève</legend><div class="grid"><label class="full" style="padding:14px 16px;border:2px solid #f0b030;border-radius:14px;background:#fff8e9">🎯 Préparation à un examen ou un concours <small style="font-weight:600;color:#5b6884">(facultatif : CEPE, BEPC, BAC, ENSEA, INPHB)</small><select id="preparation" name="preparation"></select></label><label>Nom et prénom <span>*</span><input name="studentName" required autocomplete="off" placeholder="Ex. Aya Koné"></label><label>Niveau scolaire <span>*</span><select name="level" required><option value="">Choisir un niveau</option><option>Primaire</option><option>Collège</option><option>Lycée</option><option>Post-bac / Classe préparatoire</option><option>Université</option></select></label><label>Matière recherchée <span>*</span><select id="subject" name="subject" required><option value="">Choisir une matière</option><option>Mathématiques</option><option>Français</option><option>Anglais</option><option>Physique-Chimie</option><option>SVT</option><option value="other">Autre matière</option></select></label><label>Commune <span>*</span><select id="commune" required></select></label><label>Quartier <span>*</span><select id="quartier" required></select></label><label id="subject-other-field" class="conditional full">Précisez la matière recherchée <span>*</span><input id="subject-other" name="otherSubject" placeholder="Ex. Informatique, histoire-géographie, comptabilité"></label></div></fieldset>
+          <fieldset><legend>Pour l’élève</legend><div class="grid"><label class="full" style="padding:14px 16px;border:2px solid #f0b030;border-radius:14px;background:#fff8e9">🎯 Préparation à un examen ou un concours <small style="font-weight:600;color:#5b6884">(facultatif : CEPE, BEPC, BAC, ENSEA, INPHB)</small><select id="preparation" name="preparation"></select></label><label>Nom et prénom <span>*</span><input name="studentName" required autocomplete="off" placeholder="Ex. Aya Koné"></label><label>Niveau scolaire <span>*</span><select name="level" required><option value="">Choisir un niveau</option><option>Primaire</option><option>Collège</option><option>Lycée</option><option>Post-bac / Classe préparatoire</option><option>Université</option></select></label><label class="full">Système éducatif <span>*</span><select id="system" name="system" required></select></label><div class="full"><label>Matière(s) recherchée(s) <span>*</span> <small class="rs-hint">plusieurs choix possibles</small></label><div class="rs-checks" id="subjects" role="group" aria-label="Matières"></div></div><label>Commune <span>*</span><select id="commune" required></select></label><label>Quartier <span>*</span><select id="quartier" required></select></label><label id="subject-other-field" class="conditional full">Précisez la ou les autres matières <span>*</span><input id="subject-other" name="otherSubject" placeholder="Ex. Informatique, histoire-géographie, comptabilité"></label></div></fieldset>
           <fieldset><legend>Préférences de cours</legend><div class="grid"><div class="full"><label>Format souhaité <span>*</span></label><div class="choices"><label class="choice"><input type="radio" name="format" value="À domicile" required><span>À domicile</span></label><label class="choice"><input type="radio" name="format" value="En ligne"><span>En ligne</span></label><label class="choice"><input type="radio" name="format" value="Les deux"><span>Les deux</span></label></div></div><div class="full"><label>Jours souhaités <span>*</span></label><div class="choices"><label class="choice"><input type="checkbox" name="days" value="Lundi"><span>Lun.</span></label><label class="choice"><input type="checkbox" name="days" value="Mardi"><span>Mar.</span></label><label class="choice"><input type="checkbox" name="days" value="Mercredi"><span>Mer.</span></label><label class="choice"><input type="checkbox" name="days" value="Jeudi"><span>Jeu.</span></label><label class="choice"><input type="checkbox" name="days" value="Vendredi"><span>Ven.</span></label><label class="choice"><input type="checkbox" name="days" value="Samedi"><span>Sam.</span></label><label class="choice"><input type="checkbox" name="days" value="Dimanche"><span>Dim.</span></label></div></div><label>Précisions utiles<textarea name="details" placeholder="Objectifs, difficultés, fréquence souhaitée…"></textarea></label></div></fieldset>
           <fieldset><legend>Vos coordonnées</legend><div class="grid"><label>Nom du parent / tuteur <span>*</span><input name="parentName" required autocomplete="name" placeholder="Ex. Mariam Koné"></label><label>Téléphone <span>*</span><input name="phone" type="tel" required autocomplete="tel" placeholder="Ex. 07 00 00 00 00"></label><label class="full">Adresse e-mail <span>*</span><input name="email" type="email" required autocomplete="email" placeholder="vous@exemple.com"></label></div></fieldset>
           <div class="rs-recap" id="rsRecap"></div><label class="consent"><input type="checkbox" required><span>J’accepte que KONE.EDUC utilise mes informations pour traiter cette demande de cours.</span></label>
@@ -136,9 +167,17 @@ main#top{width:100%!important;max-width:none!important;padding:0 0 70px!importan
     </div>
   </main>
   <script>
-    const subject = document.getElementById('subject');
     const otherSubjectField = document.getElementById('subject-other-field');
     const otherSubject = document.getElementById('subject-other');
+    // Matières : plusieurs cases à cocher ; Système éducatif : liste commune du site
+    const subjBox = document.getElementById('subjects');
+    subjBox.innerHTML = KONE_EDUC_MATIERES.concat([['Autre matière', '➕']]).map(m => '<label class="rs-check"><input type="checkbox" name="subjects" value="' + m[0] + '"><span><i>' + m[1] + '</i>' + m[0] + '</span></label>').join('');
+    const sysSel = document.getElementById('system');
+    sysSel.innerHTML = '<option value="">Choisir le système éducatif</option>' + KONE_EDUC_SYSTEMES.map(x => '<option value="' + x[1].replace(/^\S+\s/, '') + '">' + x[1] + '</option>').join('');
+    sysSel.value = 'Système ivoirien';
+    const chosenSubjects = () => Array.from(document.querySelectorAll('input[name="subjects"]:checked')).map(x => x.value);
+    const subjectText = () => chosenSubjects().filter(x => x !== 'Autre matière').concat(chosenSubjects().includes('Autre matière') && otherSubject.value.trim() ? [otherSubject.value.trim()] : []).join(', ');
+    subjBox.addEventListener('change', () => { const isOther = chosenSubjects().includes('Autre matière'); otherSubjectField.classList.toggle('show', isOther); otherSubject.required = isOther; if (!isOther) otherSubject.value = ''; });
     setupAbidjanLocation('commune','quartier');
     fillPreparations(document.getElementById('preparation'));
     { const n0 = new URLSearchParams(location.search).get('niveau'); const ls = document.querySelector('select[name="level"]'); if (n0 && ls && Array.from(ls.options).some(o => o.value === n0 || o.text === n0)) ls.value = n0; }
@@ -147,13 +186,7 @@ main#top{width:100%!important;max-width:none!important;padding:0 0 70px!importan
     { const c0 = new URLSearchParams(location.search).get('commune'); const sel = document.getElementById('commune');
       if (c0 && Array.from(sel.options).some(o => o.value === c0)) { sel.value = c0; sel.dispatchEvent(new Event('change')); } }
     const wanted = new URLSearchParams(location.search).get('matiere');
-    if (wanted) { const opt = Array.from(subject.options).find(o => (o.value || o.text) === wanted); if (opt) subject.value = opt.value; }
-    subject.addEventListener('change', function () {
-      const isOther = this.value === 'other';
-      otherSubjectField.classList.toggle('show', isOther);
-      otherSubject.required = isOther;
-      if (!isOther) otherSubject.value = '';
-    });
+    if (wanted) { const box = Array.from(document.querySelectorAll('input[name="subjects"]')).find(o => o.value === wanted); if (box) box.checked = true; }
     const bookingClient = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
     // « Demander cet enseignant » : la demande est envoyée en précisant l'enseignant souhaité
     let chosenTeacher = null;
@@ -228,23 +261,58 @@ main#top{width:100%!important;max-width:none!important;padding:0 0 70px!importan
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       box.focus({ preventScroll: true });
     }
+    // Visiteur sans compte : il remplit la demande, puis crée son espace parent au moment de valider
+    function demanderCompte(form) {
+      return new Promise(resolve => {
+        let d = document.getElementById('rsAccount');
+        if (!d) { d = document.createElement('dialog'); d.id = 'rsAccount'; d.className = 'rs-acc'; document.body.appendChild(d); }
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        d.innerHTML = '<form method="dialog" id="rsAccForm"><button type="button" class="rs-acc-x" aria-label="Fermer">✕</button><span class="rs-acc-ic">👪</span><h2>Dernière étape : votre espace parent</h2><p>Votre demande est prête. Créez votre espace parent gratuit pour la valider : vous y suivrez l’enseignant, les comptes rendus, les paiements et les reçus.</p>'
+          + '<div class="rs-acc-tabs"><button type="button" data-m="new" class="on">Je crée mon espace</button><button type="button" data-m="old">J’ai déjà un compte</button></div>'
+          + '<label class="rs-new">Nom du parent / tuteur<input id="accName" value="' + esc(form.get('parentName')) + '" required></label><label class="rs-new">Téléphone<input id="accPhone" type="tel" value="' + esc(form.get('phone')) + '" required></label>'
+          + '<label>Adresse e-mail<input id="accMail" type="email" value="' + esc(form.get('email')) + '" required autocomplete="email"></label><label>Mot de passe <small class="rs-new">(6 caractères minimum)</small><input id="accPw" type="password" minlength="6" required autocomplete="new-password"></label>'
+          + '<p class="rs-acc-msg" id="accMsg" role="status"></p><button class="rs-acc-go" id="accGo">Créer mon espace et valider ma demande →</button><p class="rs-acc-note">🔒 Vos informations restent confidentielles.</p></form>';
+        let mode = 'new';
+        const setMode = m => { mode = m; d.querySelectorAll('.rs-acc-tabs button').forEach(b => b.classList.toggle('on', b.dataset.m === m)); d.querySelectorAll('.rs-new').forEach(x => { x.hidden = m === 'old'; const i = x.querySelector('input'); if (i) i.required = m === 'new'; }); d.querySelector('#accPw').autocomplete = m === 'new' ? 'new-password' : 'current-password'; d.querySelector('#accGo').textContent = m === 'new' ? 'Créer mon espace et valider ma demande →' : 'Me connecter et valider ma demande →'; };
+        d.querySelectorAll('.rs-acc-tabs button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+        d.querySelector('.rs-acc-x').onclick = () => { d.close(); resolve(null); };
+        d.querySelector('#rsAccForm').onsubmit = async e => {
+          e.preventDefault(); const msg = d.querySelector('#accMsg'), go = d.querySelector('#accGo'); go.disabled = true; msg.textContent = 'Un instant…';
+          const mail = d.querySelector('#accMail').value.trim().toLowerCase(), pw = d.querySelector('#accPw').value;
+          try {
+            if (mode === 'new') {
+              const c = await bookingClient.rpc('create_account', { p_email: mail, p_password: pw, p_full_name: d.querySelector('#accName').value.trim(), p_phone: d.querySelector('#accPhone').value.trim(), p_role: 'parent' });
+              if (c.error) throw new Error(/existe|already|registered/i.test(c.error.message) ? 'Un compte existe déjà avec cet e-mail : choisissez « J’ai déjà un compte ».' : c.error.message);
+            }
+            const sgn = await bookingClient.auth.signInWithPassword({ email: mail, password: pw });
+            if (sgn.error) throw new Error(mode === 'new' ? 'Compte créé : connectez-vous avec « J’ai déjà un compte ».' : 'E-mail ou mot de passe incorrect.');
+            const u = (await bookingClient.auth.getUser()).data.user;
+            const pr = await bookingClient.from('profiles').select('role').eq('id', u.id).maybeSingle();
+            if (pr.data && pr.data.role !== 'parent') throw new Error('Ce compte est un compte ' + ({ teacher: 'Enseignant', seller: 'Vendeur', admin: 'Administrateur' }[pr.data.role] || pr.data.role) + ' : utilisez un compte Parent.');
+            d.close(); resolve(u);
+          } catch (x) { msg.textContent = x.message || String(x); go.disabled = false; }
+        };
+        setMode('new'); d.showModal();
+      });
+    }
     document.getElementById('booking-form').addEventListener('submit', async function (event) {
       event.preventDefault();
       const confirmation = document.getElementById('confirmation');
-      const { data: { user } } = await bookingClient.auth.getUser();
-      if (!user) { location.href = 'connexion.html?redirect=reservation.html'; return; }
       const form = new FormData(this);
       const days = Array.from(this.querySelectorAll('input[name="days"]:checked')).map(x => x.value);
+      if (!chosenSubjects().length) { confirmation.textContent = 'Choisissez au moins une matière.'; confirmation.classList.add('show'); subjBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
       if (!days.length) { confirmation.textContent = 'Choisissez au moins un jour.'; confirmation.classList.add('show'); return; }
+      let { data: { user } } = await bookingClient.auth.getUser();
+      if (!user) { user = await demanderCompte(form); if (!user) return; }
       const profileUpdate = await bookingClient.from('profiles').update({ full_name: form.get('parentName'), phone: form.get('phone') }).eq('id', user.id);
       if (profileUpdate.error) { confirmation.textContent = 'Erreur : ' + profileUpdate.error.message; confirmation.classList.add('show'); return; }
-      const { error } = await bookingClient.from('course_requests').insert({ parent_id: user.id, student_name: form.get('studentName'), school_level: form.get('level'), subject: form.get('subject') === 'other' ? form.get('otherSubject') : form.get('subject'), location: getAbidjanLocation('commune','quartier').text, preparation: form.get('preparation') || null, format: form.get('format'), availability: days.join(', '), details: form.get('details'), ...(chosenTeacher ? { preferred_teacher_id: chosenTeacher.id } : {}) });
+      const { error } = await bookingClient.from('course_requests').insert({ parent_id: user.id, student_name: form.get('studentName'), school_level: form.get('level'), subject: subjectText(), education_system: form.get('system') || null, location: getAbidjanLocation('commune','quartier').text, preparation: form.get('preparation') || null, format: form.get('format'), availability: days.join(', '), details: form.get('details'), ...(chosenTeacher ? { preferred_teacher_id: chosenTeacher.id } : {}) });
       if (error) { confirmation.textContent = 'Erreur : ' + error.message; confirmation.classList.add('show'); return; }
       confirmation.textContent = 'Demande enregistrée avec succès !';
       showSuccess(this, {
         parent: String(form.get('parentName') || '').trim().split(/\s+/)[0],
         student: form.get('studentName'), level: form.get('level'),
-        subject: form.get('subject') === 'other' ? form.get('otherSubject') : form.get('subject'),
+        subject: subjectText(),
         place: getAbidjanLocation('commune','quartier').text, format: form.get('format'), days: days.join(', '), phone: form.get('phone'),
         teacher: chosenTeacher ? chosenTeacher.display_name : ''
       });
@@ -266,7 +334,7 @@ main#top{width:100%!important;max-width:none!important;padding:0 0 70px!importan
     var val = function (sel) { var el = f.querySelector(sel); return el && el.value && el.value !== 'other' ? el.value : ''; };
     var days = Array.prototype.map.call(f.querySelectorAll('input[name="days"]:checked'), function (x) { return x.value; });
     var fm = f.querySelector('input[name="format"]:checked');
-    var items = [val('#preparation') && '🎯 ' + val('#preparation'), val('select[name="level"]') && '🎓 ' + val('select[name="level"]'), val('#subject') && '📚 ' + val('#subject'), val('#commune') && '📍 ' + val('#commune'), fm && (fm.value === 'En ligne' ? '🎥 ' : '🏠 ') + fm.value, days.length && '📅 ' + days.join(', ')].filter(Boolean);
+    var items = [val('#preparation') && '🎯 ' + val('#preparation'), val('select[name="level"]') && '🎓 ' + val('select[name="level"]'), (function () { var sj = Array.prototype.map.call(f.querySelectorAll('input[name="subjects"]:checked'), function (x) { return x.value; }); return sj.length ? '📚 ' + sj.join(', ') : ''; })(), val('#system') && '🏫 ' + val('#system'), val('#commune') && '📍 ' + val('#commune'), fm && (fm.value === 'En ligne' ? '🎥 ' : '🏠 ') + fm.value, days.length && '📅 ' + days.join(', ')].filter(Boolean);
     document.getElementById('rsRecap').innerHTML = items.length ? '<b style="width:100%;color:#0f1b37">Votre demande :</b>' + items.map(function (x) { return '<span>' + x.replace(/[<>&]/g, '') + '</span>'; }).join('') : '';
   };
   f.addEventListener('input', maj); f.addEventListener('change', maj); setTimeout(maj, 400);
