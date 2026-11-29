@@ -151,6 +151,16 @@ dialog.bq-dlg::backdrop{background:rgba(10,20,45,.55)}
 @media(max-width:900px){.bq-hero{grid-template-columns:1fr!important;padding:26px 20px!important}.bq-hero-r{display:none}.bq-promise{grid-template-columns:1fr 1fr;margin:-18px 10px 6px}.bq-promise div:nth-child(2){border-right:0}.bq-promise div:nth-child(-n+2){border-bottom:1px solid #eef2f9}.bq-sell{grid-template-columns:1fr;padding:26px 20px}.bq-sell-pts{grid-template-columns:1fr}}
 @media(max-width:520px){.bq-promise{grid-template-columns:1fr}.bq-promise div{border-right:0;border-bottom:1px solid #eef2f9}.bq-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}}
 @media (prefers-reduced-motion:reduce){.bq-track,.bq-tl,.bq-float,.bq-tl i.go{animation:none;opacity:1}}
+
+.bq-gal .main{position:relative;display:grid;place-items:center;aspect-ratio:4/3;border-radius:16px;background:#f3f6fc;overflow:hidden;font-size:80px}
+.bq-gal .main img{width:100%;height:100%;object-fit:contain}
+.bq-gal .nav{position:absolute;top:50%;width:40px;height:40px;margin-top:-20px;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#0f1b37;font:800 24px/1 sans-serif;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.bq-gal .prev{left:10px}.bq-gal .next{right:10px}
+.bq-gal .count{position:absolute;right:10px;bottom:10px;padding:4px 10px;border-radius:99px;background:rgba(11,29,59,.75);color:#fff;font-size:12.5px;font-weight:800}
+.bq-gal .thumbs{display:flex;gap:8px;margin-top:8px;overflow-x:auto}
+.bq-gal .thumbs button{flex:none;width:62px;height:62px;padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:#f3f6fc;cursor:pointer}
+.bq-gal .thumbs button.on{border-color:#fa7518}.bq-gal .thumbs img{width:100%;height:100%;object-fit:cover}
+.bq-card .nph{position:absolute;right:8px;bottom:8px;padding:3px 8px;border-radius:99px;background:rgba(11,29,59,.75);color:#fff;font-size:11.5px;font-weight:800}
 </style><link rel="stylesheet" href="ke-theme.css"></head><body><header class="ke-header"><nav class="ke-nav" aria-label="Navigation principale"><a class="ke-brand" href="index.html"><img src="assets/logo/kone-educ-embleme.jpg" alt="" width="42" height="42"><span>KONE.<b>EDUC</b></span></a><button class="ke-burger" type="button" aria-label="Ouvrir le menu" aria-expanded="false">☰</button><div class="ke-menu"><div class="ke-links"><a href="index.html">Accueil</a><a href="services.html">Services</a><a href="preparation-concours.html">Concours</a><a href="enseignants.html">Enseignants</a><a href="tarifs.html">Tarifs</a><a href="boutique.html" aria-current="page">Boutique</a><a href="a-propos.html">À propos</a><a href="conseils.html">Conseils</a><a href="contact.html">Contact</a></div><div class="ke-actions"><a class="ke-btn" href="connexion.html">Se connecter</a><a class="ke-btn fill" href="reservation.html">Réserver un cours</a></div></div></nav></header><main class="bq" id="bq">
 <section class="bq-hero" id="hero"><div class="bq-hero-l">
   <span class="bq-kick">🛍️ Boutique scolaire KONE.EDUC</span>
@@ -215,7 +225,7 @@ function filtres(list) {
 function carte(p) {
   const s = shopById(p.shop_id), n = B.qte(p), out = p.stock === 0;
   const ctl = out ? '<button class="bq-add" disabled>Épuisé</button>' : n ? '<span class="bq-step"><button type="button" aria-label="Retirer un" onclick="plus(' + p.id + ',-1)">−</button><span>' + n + '</span><button type="button" aria-label="Ajouter un" onclick="plus(' + p.id + ',1)">+</button></span>' : '<button class="bq-add" type="button" onclick="plus(' + p.id + ',1)">+ Ajouter</button>';
-  return '<article class="bq-card"><button type="button" class="img" onclick="fiche(' + p.id + ')" aria-label="Voir ' + esc(p.name) + '">' + img(p) + (p.stock != null && p.stock > 0 && p.stock <= 3 ? '<span class="low">Plus que ' + p.stock + '</span>' : '') + '</button><div class="in"><h3>' + esc(p.name) + '</h3><span class="meta">' + esc([B.catLabel(p.category), p.level, p.subject].filter(Boolean).join(' · ')) + '</span>'
+  return '<article class="bq-card"><button type="button" class="img" onclick="fiche(' + p.id + ')" aria-label="Voir ' + esc(p.name) + '">' + img(p) + (p.stock != null && p.stock > 0 && p.stock <= 3 ? '<span class="low">Plus que ' + p.stock + '</span>' : '') + ((p.photos || []).length ? '<span class="nph">📷 ' + (1 + p.photos.length) + '</span>' : '') + '</button><div class="in"><h3>' + esc(p.name) + '</h3><span class="meta">' + esc([B.catLabel(p.category), p.level, p.subject].filter(Boolean).join(' · ')) + '</span>'
     + (params().get('shop') ? '' : '<a class="shopn" href="boutique.html?shop=' + s.id + '">🏪 ' + esc(s.name) + '</a>')
     + '<div class="row"><span class="bq-price">' + B.fcfa(p.price) + '</span>' + ctl + '</div></div></article>';
 }
@@ -266,10 +276,15 @@ function barre() { const t = B.totalPanier(); bar.classList.toggle('show', t.art
 bar.onclick = () => ouvrirPanier();
 document.addEventListener('panier', barre);
 
+let galImgs = [], galI = 0;
+function galGo(k, abs) { if (!galImgs.length) return; galI = abs ? k : (galI + k + galImgs.length) % galImgs.length; const m = document.getElementById('galMain'); if (m) m.src = galImgs[galI]; const n = document.getElementById('galN'); if (n) n.textContent = (galI + 1) + ' / ' + galImgs.length; document.querySelectorAll('#gal .thumbs button').forEach((b, j) => b.classList.toggle('on', j === galI)); }
 function fiche(id) {
   const p = products.find(x => x.id === id), s = shopById(p.shop_id);
   dlg.dataset.mode = 'fiche'; dlgTitle.textContent = p.name;
-  dlgBody.innerHTML = '<div style="display:grid;place-items:center;aspect-ratio:4/3;border-radius:16px;background:#f3f6fc;overflow:hidden;font-size:80px">' + (p.photo_url ? '<img src="' + esc(p.photo_url) + '" alt="" style="width:100%;height:100%;object-fit:contain">' : B.catIcon(p.category)) + '</div>'
+  const imgs = [p.photo_url].concat(p.photos || []).filter(Boolean);
+  galImgs = imgs; galI = 0;
+  dlgBody.innerHTML = '<div class="bq-gal" id="gal"><div class="main">' + (imgs.length ? '<img id="galMain" src="' + esc(imgs[0]) + '" alt="' + esc(p.name) + '">' : '<span>' + B.catIcon(p.category) + '</span>') + (imgs.length > 1 ? '<button type="button" class="nav prev" aria-label="Photo précédente" onclick="galGo(-1)">‹</button><button type="button" class="nav next" aria-label="Photo suivante" onclick="galGo(1)">›</button><span class="count" id="galN">1 / ' + imgs.length + '</span>' : '') + '</div>'
+    + (imgs.length > 1 ? '<div class="thumbs">' + imgs.map((u, k) => '<button type="button" class="' + (k ? '' : 'on') + '" onclick="galGo(' + k + ',true)"><img src="' + esc(u) + '" alt="" loading="lazy"></button>').join('') + '</div>' : '') + '</div>'
     + '<p class="bq-price" style="font-size:24px;margin:14px 0 4px">' + B.fcfa(p.price) + '</p><p style="margin:0;color:#5b6884">' + esc([B.catLabel(p.category), p.level, p.subject].filter(Boolean).join(' · ')) + '</p>'
     + (p.description ? '<p style="white-space:pre-line">' + esc(p.description) + '</p>' : '')
     + '<p>🏪 <a href="boutique.html?shop=' + s.id + '">' + esc(s.name) + '</a> · ' + noteTexte(s) + '<br><small>' + esc(livraisonTexte(s)) + '</small></p>'
@@ -357,7 +372,7 @@ function partager(id) {
 }
 
 async function charger() {
-  const [s, p] = await Promise.all([db.rpc('public_shops'), db.from('products').select('id,shop_id,name,description,category,level,subject,price,stock,photo_url,active').eq('active', true).order('created_at', { ascending: false }).limit(2000)]);
+  const [s, p] = await Promise.all([db.rpc('public_shops'), db.from('products').select('id,shop_id,name,description,category,level,subject,price,stock,photo_url,photos,active').eq('active', true).order('created_at', { ascending: false }).limit(2000)]);
   shops = s.data || []; products = (p.data || []).filter(x => x.active && shops.some(y => y.id === x.shop_id));
   if (!s.error && !p.error) B.synchroniser(products); // jamais en cas d'erreur réseau : le panier serait vidé
   loaded = true; render(); barre();

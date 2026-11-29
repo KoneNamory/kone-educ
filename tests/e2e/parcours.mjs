@@ -251,7 +251,7 @@ await tick('#sMomo');await p.fill('#sWave','0701010101');await tick('#sTerms');a
 d=await db();const shopRow=(d.shops||[])[0]||{};
 step('Boutique créée en attente, frais de livraison enregistrés',shopRow.name==='Librairie Awa'&&shopRow.status==='pending'&&shopRow.delivery_fees&&shopRow.delivery_fees.Yopougon===1000&&shopRow.pay_momo===true&&shopRow.commune==='Cocody');
 step('Après ouverture : formulaire du premier article ouvert',await p.locator('#pf').isVisible()&&(await p.textContent('#statusBox')).includes('vérification'));
-await p.setInputFiles('#pPhoto','assets/icons/favicon-48.png');await p.fill('#pName','Annales BEPC Maths');await p.selectOption('#pCat','annales');await p.selectOption('#pLevel','3e');await p.fill('#pPrice','3000');await p.fill('#pStock','2');await p.click('#pBtn');await p.waitForTimeout(800);
+await p.setInputFiles('#pPhoto','assets/icons/favicon-48.png');await p.setInputFiles('#pMore',['assets/icons/icon-192.png','assets/logo/kone-educ-embleme.jpg']);await p.fill('#pName','Annales BEPC Maths');await p.selectOption('#pCat','annales');await p.selectOption('#pLevel','3e');await p.fill('#pPrice','3000');await p.fill('#pStock','2');await p.click('#pBtn');await p.waitForTimeout(800);
 await p.click('button:has-text("+ Ajouter un article")');await p.waitForTimeout(300);await p.setInputFiles('#pPhoto','assets/icons/favicon-48.png');await p.fill('#pName','Cahier 200 pages');await p.fill('#pPrice','500');await p.click('#pBtn');await p.waitForTimeout(800);
 d=await db();step('Vendeur : 2 articles ajoutés (stock limité et illimité)',(d.products||[]).length===2&&d.products.find(x=>x.name==='Cahier 200 pages').stock===null&&d.products.find(x=>x.name.startsWith('Annales')).stock===2);
 await logout();await go('boutique.html');await p.waitForTimeout(800);step('Boutique publique : boutique non validée invisible',(await p.locator('.bq-card').count())===0);
@@ -260,6 +260,7 @@ step('Admin : boutique à valider listée',(await p.textContent('#shopList')).in
 await p.click('#shopList button:has-text("Valider")');await p.waitForTimeout(800);d=await db();step('Admin : boutique validée',d.shops[0].status==='approved');
 await loginAs('parent','mariam@test.ci');await go('boutique.html');await p.waitForTimeout(900);
 step('Boutique : articles et boutique visibles',(await p.locator('.bq-card').count())===2&&(await p.locator('.bq-shop').count())===1);
+{const pid=(await db()).products.find(x=>x.name==='Annales BEPC Maths').id;await p.evaluate(id=>fiche(id),pid);await p.waitForTimeout(300);step('Boutique : fiche article avec galerie de 3 photos',(await p.locator('#gal .thumbs button').count())===3);await p.click('#gal .next');step('Boutique : photo suivante',(await p.textContent('#galN'))==='2 / 3');await p.evaluate(()=>dlg.close());}
 await p.fill('#q','annales');await p.waitForTimeout(200);step('Boutique : recherche',(await p.locator('.bq-card').count())===1);await p.fill('#q','');await p.waitForTimeout(200);
 await p.selectOption('#commune','Yopougon');await p.waitForTimeout(200);step('Boutique : frais de livraison selon la commune',(await p.textContent('.bq-shop')).includes('1 000 FCFA à Yopougon'));
 const card=n=>p.locator('.bq-card',{hasText:n});
