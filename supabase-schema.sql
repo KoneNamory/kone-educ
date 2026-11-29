@@ -2954,5 +2954,29 @@ end $$;
 -- ============================================================
 update storage.buckets set file_size_limit = 614400 where id in ('avatars', 'teacher-files', 'shop-images', 'documents');
 
+-- ============================================================
+-- Contrat de cours à domicile : coordonnées du parent, de l'enseignant et du cours (pour l'impression)
+-- ============================================================
+create or replace function public.course_contract(p_course bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v public.course_requests; v_ok boolean;
+begin
+  select * into v from public.course_requests where id = p_course;
+  if v.id is null then raise exception 'Cours introuvable'; end if;
+  v_ok := auth.uid() = v.parent_id or auth.uid() = v.teacher_id or public.is_admin();
+  if not v_ok then raise exception 'Accès réservé à la famille, à l’enseignant et à l’administration'; end if;
+  return jsonb_build_object(
+    'id', v.id, 'status', v.status, 'student_name', v.student_name, 'school_level', v.school_level, 'subject', v.subject,
+    'preparation', v.preparation, 'details', v.details, 'location', v.location, 'format', v.format, 'availability', v.availability,
+    'monthly_fee', v.monthly_fee, 'created_at', v.created_at,
+    'parent_name', (select full_name from public.profiles where id = v.parent_id),
+    'parent_phone', (select phone from public.profiles where id = v.parent_id),
+    'teacher_name', (select full_name from public.profiles where id = v.teacher_id),
+    'teacher_phone', (select phone from public.profiles where id = v.teacher_id));
+end;
+$$;
+revoke execute on function public.course_contract(bigint) from public, anon;
+grant execute on function public.course_contract(bigint) to authenticated;
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';
