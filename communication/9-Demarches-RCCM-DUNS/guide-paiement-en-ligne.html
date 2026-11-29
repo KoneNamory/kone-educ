@@ -1,0 +1,106 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Activer le paiement en ligne – KONE.EDUC</title><style>
+@font-face{font-family:I;src:url(file:///usr/share/fonts/opentype/inter/Inter-Regular.otf);font-weight:400}
+@font-face{font-family:I;src:url(file:///usr/share/fonts/opentype/inter/Inter-SemiBold.otf);font-weight:600}
+@font-face{font-family:I;src:url(file:///usr/share/fonts/opentype/inter/Inter-Bold.otf);font-weight:700}
+@font-face{font-family:I;src:url(file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf);font-weight:800}
+@page{size:A4;margin:15mm 15mm 16mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:I,Arial,sans-serif;font-size:10pt;line-height:1.5;color:#0f1b37}
+.cover{padding:22px 24px;border-radius:16px;color:#fff;background:linear-gradient(120deg,#0b1d3b 0%,#133a9a 60%,#2a63e8 100%);border-bottom:5px solid #fa7518}
+.cover small{display:inline-block;padding:4px 10px;border:1px solid rgba(255,255,255,.3);border-radius:99px;font-size:8pt;font-weight:800;letter-spacing:.12em}
+.cover h1{margin:10px 0 4px;font-size:22pt;line-height:1.1;font-weight:800;letter-spacing:-.5px}.cover h1 em{font-style:normal;color:#ffb36b}
+.cover p{margin:0;color:#d6e2fb}
+h2{margin:18px 0 6px;padding:6px 12px;border-radius:8px;background:linear-gradient(90deg,#0b1d3b,#133a9a);border-left:5px solid #fa7518;color:#fff;font-size:12.5pt;font-weight:800;break-after:avoid}
+h3{margin:12px 0 4px;color:#1559eb;font-size:11pt;font-weight:800;break-after:avoid}
+p{margin:4px 0}ul,ol{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
+.box{margin:8px 0;padding:9px 13px;border-radius:10px;break-inside:avoid}
+.warn{border:2px solid #fa7518;background:#fff4ea}.ok{border:2px solid #34a765;background:#eefaf2}.info{border:1px solid #cfdcf3;background:#f5f8fe}
+table{width:100%;border-collapse:collapse;margin:6px 0;break-inside:avoid}td,th{padding:6px 8px;border:1px solid #dbe5f5;vertical-align:top;text-align:left}th{background:#eaf1ff;font-size:9pt}
+.fill td:first-child{width:38%;font-weight:700}.fill td:last-child{height:24px}
+.chk li{list-style:none;margin-left:-16px}.chk li:before{content:"☐ ";font-weight:800;color:#1559eb}
+.small{font-size:8.5pt;color:#5b6884}
+.pb{break-before:page}
+</style></head><body><div class="cover"><small>DOCUMENT INTERNE · FONDATEURS</small><h1>Activer le <em>paiement en ligne</em><br>sur kone-educ.com</h1><p>Toutes les démarches auprès des administrations ivoiriennes, de la banque et de CinetPay, dans l’ordre, avec les pièces à préparer. Version du 29 novembre 2026.</p></div>
+
+<div class="box info"><b>Ce que vous obtiendrez à la fin :</b> sur le site, les parents et les acheteurs de la boutique cliquent sur « 💳 Payer en ligne », paient par Wave, Orange Money, MTN, Moov ou carte bancaire, et reçoivent automatiquement leur reçu numéroté. L’argent arrive sur le compte de KONE.EDUC chez CinetPay, puis sur votre compte bancaire. <b>Toute la partie technique est déjà prête sur le site</b> : il ne manque que les démarches ci-dessous.</div>
+
+<h2>1. Le chemin complet (6 étapes)</h2>
+<table><tr><th>#</th><th>Étape</th><th>Où</th><th>Délai indicatif</th></tr>
+<tr><td>1</td><td>Immatriculer l’entreprise : <b>RCCM</b> + identifiant unique</td><td>CEPICI (guichet unique) ou en ligne</td><td>Quelques jours*</td></tr>
+<tr><td>2</td><td>Existence fiscale : <b>DFE</b> et numéro de compte contribuable <b>NCC</b></td><td>Centre des impôts (DGI), puis e-impots.gouv.ci</td><td>Quelques jours*</td></tr>
+<tr><td>3</td><td>Ouvrir un <b>compte bancaire professionnel</b> au nom de l’entreprise</td><td>Banque de votre choix</td><td>1 à 3 semaines</td></tr>
+<tr><td>4</td><td>Protection des données : se mettre en règle avec l’<b>ARTCI</b></td><td>artci.ci</td><td>En parallèle</td></tr>
+<tr><td>5</td><td>Ouvrir le <b>compte marchand CinetPay</b> et faire valider le dossier (KYC)</td><td>cinetpay.com</td><td>Quelques jours*</td></tr>
+<tr><td>6</td><td>Brancher CinetPay au site et <b>activer</b> le bouton (15 minutes)</td><td>GitHub + Administration du site</td><td>15 minutes</td></tr></table>
+<p class="small">* Les délais, tarifs et listes de pièces changent régulièrement : confirmez-les auprès de chaque administration le jour du dépôt. Les étapes 3, 4 et 5 peuvent avancer en parallèle dès que vous avez le RCCM.</p>
+
+<h2>2. Étape 1 — RCCM au CEPICI</h2>
+<p>Voir le guide détaillé « Obtenir le RCCM puis le D-U-N-S » (pièces, choix EI ou SARL, objet social, pièges). Rappel des points clés :</p>
+<ul class="chk"><li>Choisir la forme juridique (SARL conseillée pour deux cofondateurs, EI possible pour aller vite)</li>
+<li>Nom légal et adresse écrits <b>exactement</b> comme ils apparaîtront partout ensuite (banque, CinetPay, Google)</li>
+<li>Objet social incluant « exploitation de plateformes numériques » et « vente de fournitures scolaires » (boutique)</li>
+<li>Repartir avec : RCCM, identifiant unique / NCC si délivré, et un scan PDF couleur de chaque document</li></ul>
+
+<h2>3. Étape 2 — Impôts : DFE et NCC (DGI)</h2>
+<p>La <b>Déclaration Fiscale d’Existence (DFE)</b> donne une existence fiscale à l’entreprise et lui attribue son <b>numéro de compte contribuable (NCC)</b>. Elle doit être faite <b>avant de commencer l’activité</b> ; des sources indiquent une amende en cas d’oubli : ne prenez pas de risque.</p>
+<ul class="chk"><li>Vérifier au CEPICI si le NCC a déjà été attribué avec le RCCM (c’est souvent le cas au guichet unique)</li>
+<li>Se présenter au <b>centre des impôts de rattachement</b> (selon l’adresse du siège) avec RCCM, pièce d’identité du gérant, bail ou attestation de siège et plan de localisation, pour la DFE</li>
+<li>Créer l’espace entreprise sur <b>e-impots.gouv.ci</b> (adhésion en ligne avec le NCC ; validation annoncée sous 48 h par la DGI)</li>
+<li>Se renseigner sur le <b>régime d’imposition</b> (entreprenant / micro-entreprise / réel) et les <b>échéances de déclaration</b> qui s’appliquent à KONE.EDUC</li>
+<li>Se renseigner sur la <b>facture normalisée électronique (FNE)</b> de la DGI et son application à votre régime</li></ul>
+<div class="box warn"><b>Conseil :</b> un comptable ou un centre de gestion agréé peut faire la DFE, choisir le bon régime et tenir vos déclarations pour un coût modéré. C’est souvent rentable dès les premiers mois d’encaissement en ligne.</div>
+
+<h2>4. Étape 3 — Compte bancaire professionnel</h2>
+<p>CinetPay vous reverse l’argent encaissé : il faut un compte <b>au nom de l’entreprise</b> (pas un compte personnel).</p>
+<table><tr><th>Pièces généralement demandées par les banques</th><th>✓</th></tr>
+<tr><td>RCCM et DFE / NCC</td><td>☐</td></tr><tr><td>Statuts signés (SARL) et procès-verbal de nomination du gérant</td><td>☐</td></tr>
+<tr><td>Pièce d’identité et justificatif de domicile du ou des gérants</td><td>☐</td></tr><tr><td>Plan de localisation / justificatif du siège</td><td>☐</td></tr>
+<tr><td>Dépôt initial (variable selon la banque)</td><td>☐</td></tr></table>
+<ul class="chk"><li>Comparer 2 ou 3 banques : frais de tenue de compte, virements reçus, carte, banque en ligne</li>
+<li>Demander le <b>RIB</b> dès l’ouverture : il sera demandé par CinetPay</li>
+<li>Alternative ou complément : comptes marchands <b>Wave Business</b> et <b>Orange Money marchand</b> (RCCM demandé dans presque tous les cas)</li></ul>
+
+<h2>5. Étape 4 — Protection des données personnelles (ARTCI)</h2>
+<p>Le site collecte des données personnelles (noms, téléphones, adresses, enfants, paiements). En Côte d’Ivoire, c’est encadré par la <b>loi n° 2013-450 du 19 juin 2013</b>, sous le contrôle de l’<b>ARTCI</b>.</p>
+<ul class="chk"><li>Consulter <b>artci.ci</b> (rubrique données personnelles) : formalités préalables applicables à une plateforme comme KONE.EDUC</li>
+<li>Désigner un <b>correspondant à la protection des données</b> (un des cofondateurs peut l’être) et l’enregistrer si cela s’applique à vous (fichier national ouvert par l’ARTCI en 2026)</li>
+<li>Garder à jour la page « Mentions légales et confidentialité » du site (déjà en ligne) : ajouter le RCCM, le NCC et l’adresse du siège dès que vous les avez</li>
+<li>En cas de doute : un avocat en droit du numérique ou l’ARTCI directement</li></ul>
+
+<h2>6. Étape 5 — Compte marchand CinetPay</h2>
+<p>CinetPay est l’agrégateur qui encaisse en un seul contrat Wave, Orange Money, MTN, Moov et la carte bancaire. Le site est déjà programmé pour lui.</p>
+<ol><li>Créer un compte sur <b>cinetpay.com</b> (« Créer un compte marchand ») avec l’e-mail professionnel <b>contact@kone-educ.com</b>.</li>
+<li>Remplir le dossier de vérification (KYC). Pièces habituellement demandées par les agrégateurs — <b>liste exacte à confirmer avec CinetPay</b> :
+<table style="margin-top:4px"><tr><td>RCCM et DFE / NCC</td><td>☐</td></tr><tr><td>Pièce d’identité du gérant (CNI ou passeport)</td><td>☐</td></tr><tr><td>RIB du compte bancaire professionnel</td><td>☐</td></tr><tr><td>Justificatif d’adresse du siège</td><td>☐</td></tr><tr><td>Adresse du site : <b>https://www.kone-educ.com</b> (avec mentions légales, règlement et conditions de vente en ligne)</td><td>☐</td></tr><tr><td>Description de l’activité : cours à domicile et en ligne, boutique de fournitures scolaires</td><td>☐</td></tr></table></li>
+<li>Une fois validé, aller dans l’espace marchand → <b>Intégration</b> (ou « Mes services ») et noter :<br>• l’<b>API KEY</b> &nbsp; • le <b>SITE ID</b>. <b>Ne les envoyez à personne, ni par WhatsApp ni par e-mail.</b></li>
+<li>Vérifier les <b>frais par transaction</b>, le <b>montant minimum</b>, le <b>délai de reversement</b> vers votre banque et activer le <b>retrait automatique</b> si proposé.</li></ol>
+
+<h2>7. Étape 6 — Brancher CinetPay au site (15 minutes)</h2>
+<ol><li><b>Jeton Supabase</b> : supabase.com → votre avatar → <b>Account</b> → <b>Access Tokens</b> → « Generate new token » (nom : <i>paiement-kone-educ</i>). Copiez-le.</li>
+<li><b>Secrets GitHub</b> : github.com/KoneNamory/kone-educ → <b>Settings</b> → <b>Secrets and variables</b> → <b>Actions</b> → « New repository secret », trois fois :
+<table style="margin-top:4px"><tr><th>Nom (exactement)</th><th>Valeur</th></tr><tr><td>SUPABASE_ACCESS_TOKEN</td><td>le jeton de l’étape 1</td></tr><tr><td>CINETPAY_APIKEY</td><td>l’API KEY de CinetPay</td></tr><tr><td>CINETPAY_SITE_ID</td><td>le SITE ID de CinetPay</td></tr></table>
+Ces valeurs restent chiffrées : personne (même pas Claude) ne peut les relire.</li>
+<li><b>Installer</b> : onglet <b>Actions</b> → « Paiement en ligne » → <b>Run workflow</b>. Attendre le ✅ vert (1 à 2 minutes).</li>
+<li><b>Activer</b> : sur le site, Administration → « 💳 Paiement en ligne » → <b>Activer</b>. Le bouton « Payer en ligne » apparaît chez les parents et les acheteurs.</li>
+<li><b>Tester</b> avec une petite facture réelle (ex. 100 FCFA, multiple de 5) : payer, vérifier le message « Paiement confirmé », le reçu numéroté, et l’argent dans l’espace CinetPay.</li></ol>
+<div class="box ok"><b>Sécurité déjà en place :</b> le montant est lu dans la base (impossible à modifier depuis le navigateur) ; chaque paiement est revérifié auprès de CinetPay ; si le montant ne correspond pas, aucun reçu n’est créé et une alerte urgente arrive dans votre cloche 🔔 ; vous suivez tous les paiements dans Administration.</div>
+
+<h2>8. Après l’activation : obligations et bonnes pratiques</h2>
+<ul class="chk"><li><b>Comptabilité</b> : rapprocher chaque mois les paiements CinetPay, les reçus du site et les virements reçus en banque (export CSV des reçus dans Administration)</li>
+<li><b>Déclarations fiscales</b> aux échéances de votre régime (e-impots)</li>
+<li><b>Boutique</b> : l’argent payé en ligne arrive chez KONE.EDUC ; reverser chaque vendeur (montant de la commande, moins une éventuelle commission annoncée à l’avance) et garder la trace du versement</li>
+<li><b>Remboursements</b> : prévoir la règle (délai, moyen) et l’afficher dans le règlement / les conditions de vente</li>
+<li><b>Accès</b> : un seul ou deux administrateurs sur CinetPay et GitHub, mots de passe forts, double authentification activée</li></ul>
+
+<h2>9. Ce qui bloque souvent, et comment l’éviter</h2>
+<table><tr><th>Blocage</th><th>Solution</th></tr>
+<tr><td>Nom ou adresse différents entre RCCM, banque et CinetPay</td><td>Recopier partout la fiche « identité de l’entreprise » du premier guide</td></tr>
+<tr><td>Compte bancaire personnel refusé par CinetPay</td><td>Ouvrir un compte au nom de l’entreprise</td></tr>
+<tr><td>Site jugé incomplet lors du KYC</td><td>Vérifier que les mentions légales, le règlement et les tarifs sont visibles (déjà en ligne) ; ajouter RCCM et NCC dans les mentions légales</td></tr>
+<tr><td>Le bouton n’apparaît pas</td><td>Vérifier le ✅ de l’action GitHub, puis cliquer « Activer » dans Administration</td></tr>
+<tr><td>Paiement fait mais « en attente »</td><td>La confirmation arrive automatiquement dès que CinetPay valide ; sinon, voir la liste « Derniers paiements en ligne » dans Administration</td></tr>
+<tr><td>Intermédiaires qui demandent de l’argent pour « accélérer »</td><td>Ne payer qu’aux guichets officiels et à CinetPay, contre reçu</td></tr></table>
+
+<h2>10. Sites officiels utiles</h2>
+<table><tr><td>CEPICI (création d’entreprise)</td><td>cepici.gouv.ci</td></tr><tr><td>Portail de l’administration</td><td>servicepublic.gouv.ci</td></tr><tr><td>Impôts (DGI)</td><td>dgi.gouv.ci · e-impots.gouv.ci</td></tr><tr><td>Protection des données (ARTCI)</td><td>artci.ci</td></tr><tr><td>Agrégateur de paiement</td><td>cinetpay.com</td></tr><tr><td>Votre base de données</td><td>supabase.com</td></tr></table>
+<p class="foot small" style="text-align:center;margin-top:14px">KONE.EDUC · Document interne · Les informations administratives sont données à titre indicatif : vérifiez-les auprès des organismes concernés.</p></body></html>
