@@ -3476,5 +3476,338 @@ create trigger watch_id_numbers after insert or update of id_doc_number, id_doc_
 drop trigger if exists watch_id_numbers on public.shops;
 create trigger watch_id_numbers after insert or update of id_doc_number, id_doc_number_ocr on public.shops for each row execute function public.watch_id_numbers();
 
+-- ============================================================
+-- Bilan de niveau gratuit et « 15 minutes par jour »
+-- ============================================================
+create table if not exists public.level_tests (
+  id bigint generated always as identity primary key,
+  parent_id uuid not null references public.profiles(id) on delete cascade,
+  course_request_id bigint references public.course_requests(id) on delete set null,
+  student_name text not null check (char_length(student_name) between 1 and 80),
+  kind text not null default 'bilan' check (kind in ('bilan','pratique')),
+  subject text not null check (subject in ('maths','francais')),
+  level text not null check (char_length(level) between 2 and 20),
+  score smallint not null check (score >= 0),
+  total smallint not null check (total between 1 and 60),
+  details jsonb not null default '{}'::jsonb,
+  day date not null default ((now() at time zone 'Africa/Abidjan')::date),
+  created_at timestamptz not null default now(),
+  check (score <= total)
+);
+create index if not exists level_tests_parent_idx on public.level_tests (parent_id, created_at desc);
+create index if not exists level_tests_course_idx on public.level_tests (course_request_id, created_at desc);
+alter table public.level_tests enable row level security;
+grant select, insert on public.level_tests to authenticated;
+drop policy if exists "Parents save own tests" on public.level_tests;
+drop policy if exists "Tests visible to parent, teacher and admin" on public.level_tests;
+create policy "Parents save own tests" on public.level_tests for insert to authenticated
+  with check (parent_id = auth.uid() and (course_request_id is null or exists (
+    select 1 from public.course_requests cr where cr.id = course_request_id and cr.parent_id = auth.uid())));
+create policy "Tests visible to parent, teacher and admin" on public.level_tests for select to authenticated
+  using (parent_id = auth.uid() or public.is_admin() or exists (
+    select 1 from public.course_requests cr where cr.id = course_request_id and cr.teacher_id = auth.uid()));
+drop trigger if exists anti_flood on public.level_tests;
+create trigger anti_flood before insert on public.level_tests for each row execute function public.anti_flood('300', '10');
+
+-- L'enseignant est prévenu quand un bilan de son élève arrive
+create or replace function public.notify_teacher_level_test() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_teacher uuid;
+begin
+  if new.kind <> 'bilan' or new.course_request_id is null then return new; end if;
+  select teacher_id into v_teacher from public.course_requests where id = new.course_request_id;
+  if v_teacher is not null then
+    insert into public.notifications (recipient_id, title, body, link)
+    values (v_teacher, 'Bilan de niveau de ' || new.student_name,
+            (case new.subject when 'maths' then 'Mathématiques' else 'Français' end) || ' : ' || new.score || '/' || new.total || '. Consultez les points à travailler.',
+            'espace-enseignant.html#cours');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists notify_teacher_level_test on public.level_tests;
+create trigger notify_teacher_level_test after insert on public.level_tests for each row execute function public.notify_teacher_level_test();
+
+-- ============================================================
+-- Annales corrigées (CEPE, BEPC, BAC, concours)
+-- ============================================================
+create table if not exists public.annales (
+  id bigint generated always as identity primary key,
+  exam text not null check (exam in ('CEPE','BEPC','BAC','ENSEA','INPHB','Autre')),
+  year smallint not null check (year between 1990 and 2100),
+  subject text not null check (char_length(subject) between 2 and 60),
+  serie text check (serie is null or char_length(serie) <= 30),
+  title text check (title is null or char_length(title) <= 120),
+  sujet_path text not null check (char_length(sujet_path) <= 300),
+  corrige_path text check (corrige_path is null or char_length(corrige_path) <= 300),
+  access text not null default 'public' check (access in ('public','membres')),
+  downloads bigint not null default 0,
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists annales_exam_idx on public.annales (exam, year desc);
+alter table public.annales enable row level security;
+grant select on public.annales to anon, authenticated;
+grant insert, update, delete on public.annales to authenticated;
+drop policy if exists "Anyone lists annales" on public.annales;
+drop policy if exists "Admins manage annales" on public.annales;
+create policy "Anyone lists annales" on public.annales for select to anon, authenticated using (true);
+create policy "Admins manage annales" on public.annales for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('annales', 'annales', false, 614400, array['application/pdf','image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "Admins upload annales" on storage.objects;
+drop policy if exists "Admins delete annales" on storage.objects;
+drop policy if exists "Read public annales" on storage.objects;
+drop policy if exists "Members read annales" on storage.objects;
+create policy "Admins upload annales" on storage.objects for insert to authenticated
+  with check (bucket_id = 'annales' and public.is_admin());
+create policy "Admins delete annales" on storage.objects for delete to authenticated
+  using (bucket_id = 'annales' and public.is_admin());
+create policy "Read public annales" on storage.objects for select to anon
+  using (bucket_id = 'annales' and exists (select 1 from public.annales a where a.access = 'public' and name in (a.sujet_path, a.corrige_path)));
+create policy "Members read annales" on storage.objects for select to authenticated
+  using (bucket_id = 'annales' and (public.is_admin() or exists (select 1 from public.annales a where name in (a.sujet_path, a.corrige_path))));
+
+create or replace function public.annale_downloaded(p_id bigint) returns void
+language sql security definer set search_path = public as $$
+  update public.annales set downloads = downloads + 1 where id = p_id;
+$$;
+grant execute on function public.annale_downloaded(bigint) to anon, authenticated;
+
+-- ============================================================
+-- Forfaits, réduction fratrie et parrainage
+-- ============================================================
+alter table public.course_requests add column if not exists formula text;
+alter table public.course_requests drop constraint if exists course_requests_formula_check;
+alter table public.course_requests add constraint course_requests_formula_check
+  check (formula is null or formula in ('ponctuel','essentiel','reussite','examen'));
+
+alter table public.profiles add column if not exists referred_by uuid references public.profiles(id) on delete set null;
+alter table public.profiles add column if not exists referred_at timestamptz;
+alter table public.profiles add column if not exists referral_rewarded_at timestamptz;
+create index if not exists profiles_referred_by_idx on public.profiles (referred_by) where referred_by is not null;
+
+-- Le parrain ne peut pas être modifié par l'utilisateur lui-même (seulement par la fonction ci-dessous)
+create or replace function public.protect_referral() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if (new.referred_by is distinct from old.referred_by or new.referral_rewarded_at is distinct from old.referral_rewarded_at
+      or new.referred_at is distinct from old.referred_at)
+     and coalesce(current_setting('ke.referral', true), '') <> 'on' and not public.is_admin() then
+    new.referred_by := old.referred_by; new.referred_at := old.referred_at; new.referral_rewarded_at := old.referral_rewarded_at;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists protect_referral on public.profiles;
+create trigger protect_referral before update on public.profiles for each row execute function public.protect_referral();
+
+-- Code de parrainage = numéro de compte KE-XXXXXXXX (8 premiers caractères de l'identifiant)
+create or replace function public.set_my_referrer(p_code text) returns text
+language plpgsql security definer set search_path = public as $$
+declare v_code text; v_ref uuid; v_n int; v_me public.profiles;
+begin
+  select * into v_me from public.profiles where id = auth.uid();
+  if v_me.id is null then raise exception 'Connectez-vous d’abord'; end if;
+  if v_me.referred_by is not null then return 'déjà parrainé'; end if;
+  if v_me.created_at < now() - interval '60 days' then return 'compte trop ancien'; end if;
+  v_code := upper(regexp_replace(regexp_replace(upper(trim(coalesce(p_code, ''))), '^KE-?', ''), '[^0-9A-F]', '', 'g'));
+  if char_length(v_code) <> 8 then raise exception 'Code de parrainage invalide'; end if;
+  select count(*), min(id::text)::uuid into v_n, v_ref from public.profiles
+   where upper(left(replace(id::text, '-', ''), 8)) = v_code and role in ('parent','teacher','seller');
+  if v_n <> 1 then raise exception 'Code de parrainage introuvable'; end if;
+  if v_ref = auth.uid() then raise exception 'Vous ne pouvez pas utiliser votre propre code'; end if;
+  perform set_config('ke.referral', 'on', true);
+  update public.profiles set referred_by = v_ref, referred_at = now() where id = auth.uid();
+  perform set_config('ke.referral', 'off', true);
+  insert into public.notifications (recipient_id, title, body, link)
+  values (v_ref, 'Nouveau filleul 🎉', split_part(trim(v_me.full_name), ' ', 1) || ' s’est inscrit avec votre code de parrainage. Votre récompense sera accordée après son premier paiement.', 'parrainage.html');
+  return 'ok';
+end;
+$$;
+grant execute on function public.set_my_referrer(text) to authenticated;
+
+-- Un filleul « actif » a payé au moins une mensualité ou une commande
+create or replace function public.referral_is_active(p_user uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.invoices where parent_id = p_user and status = 'paid')
+      or exists (select 1 from public.orders where buyer_id = p_user and payment_status = 'paid');
+$$;
+revoke execute on function public.referral_is_active(uuid) from public, anon;
+
+create or replace function public.my_referrals()
+returns table (first_name text, joined_at timestamptz, active boolean, rewarded_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select split_part(trim(p.full_name), ' ', 1), p.referred_at, public.referral_is_active(p.id), p.referral_rewarded_at
+  from public.profiles p where p.referred_by = auth.uid() order by p.referred_at desc;
+$$;
+grant execute on function public.my_referrals() to authenticated;
+
+create or replace function public.admin_referrals()
+returns table (filleul_id uuid, filleul text, filleul_phone text, parrain_id uuid, parrain text, parrain_phone text,
+               joined_at timestamptz, active boolean, rewarded_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé à l’administration'; end if;
+  return query select f.id, f.full_name, f.phone, p.id, p.full_name, p.phone, f.referred_at, public.referral_is_active(f.id), f.referral_rewarded_at
+  from public.profiles f join public.profiles p on p.id = f.referred_by order by f.referred_at desc;
+end;
+$$;
+grant execute on function public.admin_referrals() to authenticated;
+
+create or replace function public.admin_mark_referral_rewarded(p_filleul uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_p uuid; v_name text;
+begin
+  if not public.is_admin() then raise exception 'Réservé à l’administration'; end if;
+  select referred_by, split_part(trim(full_name), ' ', 1) into v_p, v_name from public.profiles where id = p_filleul;
+  if v_p is null then raise exception 'Pas de parrain pour ce compte'; end if;
+  update public.profiles set referral_rewarded_at = now() where id = p_filleul;
+  insert into public.notifications (recipient_id, title, body, link)
+  values (v_p, 'Récompense de parrainage accordée 🎁', 'Merci d’avoir recommandé KONE.EDUC à ' || v_name || ' : votre récompense vous a été accordée.', 'parrainage.html');
+  insert into public.audit_log (actor_id, action, table_name, record_id, summary) values (auth.uid(), 'referral_rewarded', 'profiles', p_filleul::text, 'Récompense de parrainage accordée (filleul ' || v_name || ')');
+end;
+$$;
+grant execute on function public.admin_mark_referral_rewarded(uuid) to authenticated;
+
+-- Réglages commerciaux affichés sur le site (vides = non affichés)
+create or replace function public.public_offer_settings() returns jsonb
+language sql stable security definer set search_path = public, private as $$
+  select jsonb_build_object(
+    'sibling_discount', (select value from private.settings where key = 'sibling_discount'),
+    'referral_reward', (select value from private.settings where key = 'referral_reward'));
+$$;
+grant execute on function public.public_offer_settings() to anon, authenticated;
+create or replace function public.admin_set_offer_settings(p_sibling text, p_reward text) returns void
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé à l’administration'; end if;
+  if nullif(trim(coalesce(p_sibling, '')), '') is null then delete from private.settings where key = 'sibling_discount';
+  else insert into private.settings values ('sibling_discount', left(trim(p_sibling), 120)) on conflict (key) do update set value = excluded.value; end if;
+  if nullif(trim(coalesce(p_reward, '')), '') is null then delete from private.settings where key = 'referral_reward';
+  else insert into private.settings values ('referral_reward', left(trim(p_reward), 120)) on conflict (key) do update set value = excluded.value; end if;
+end;
+$$;
+grant execute on function public.admin_set_offer_settings(text, text) to authenticated;
+
+-- ============================================================
+-- Chiffres publics réels (accueil)
+-- ============================================================
+create or replace function public.public_site_stats() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'seances', (select count(*) from public.sessions where status = 'done'),
+    'avis', (select count(*) from public.reviews),
+    'note', (select round(avg(rating)::numeric, 1) from public.reviews),
+    'admis', (select count(*) from public.exam_results where status = 'verified' and result = 'admis'),
+    'enseignants', (select count(*) from public.teacher_profiles where approved),
+    'bilans', (select count(*) from public.level_tests where kind = 'bilan'));
+$$;
+grant execute on function public.public_site_stats() to anon, authenticated;
+
+-- Avis publics récents (prénom du parent + initiale), pour l'accueil
+create or replace function public.public_recent_reviews(p_limit integer default 6)
+returns table (rating smallint, comment text, parent text, teacher text, teacher_id uuid, subject text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select r.rating, r.comment,
+         split_part(trim(pp.full_name), ' ', 1) || coalesce(' ' || left(nullif(split_part(trim(pp.full_name), ' ', 2), ''), 1) || '.', ''),
+         split_part(trim(tp.full_name), ' ', 1) || coalesce(' ' || left(nullif(split_part(trim(tp.full_name), ' ', 2), ''), 1) || '.', ''),
+         r.teacher_id, cr.subject, r.created_at
+  from public.reviews r
+  join public.profiles pp on pp.id = r.parent_id
+  join public.profiles tp on tp.id = r.teacher_id
+  join public.course_requests cr on cr.id = r.course_request_id
+  where r.rating >= 4 and nullif(trim(coalesce(r.comment, '')), '') is not null
+  order by r.created_at desc limit least(greatest(coalesce(p_limit, 6), 1), 12);
+$$;
+grant execute on function public.public_recent_reviews(integer) to anon, authenticated;
+
+-- ============================================================
+-- Assistant IA : historique (écrit uniquement par la fonction Edge « assistant-ia »)
+-- ============================================================
+create table if not exists public.ai_messages (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  mode text not null check (mode in ('seance','exercices','compte_rendu','devoirs')),
+  student_name text check (student_name is null or char_length(student_name) <= 80),
+  question text not null check (char_length(question) <= 4000),
+  answer text not null check (char_length(answer) <= 20000),
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_messages_user_idx on public.ai_messages (user_id, created_at desc);
+alter table public.ai_messages enable row level security;
+grant select on public.ai_messages to authenticated;
+drop policy if exists "Users read own AI history" on public.ai_messages;
+create policy "Users read own AI history" on public.ai_messages for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- ============================================================
+-- Offre établissements (écoles, collèges, lycées)
+-- ============================================================
+create table if not exists public.institution_requests (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(name) between 2 and 120),
+  kind text not null check (kind in ('primaire','college','lycee','groupe','superieur','centre')),
+  contact_name text not null check (char_length(contact_name) between 2 and 80),
+  phone text not null check (char_length(phone) between 8 and 30),
+  email text check (email is null or char_length(email) <= 120),
+  city text not null check (char_length(city) between 2 and 80),
+  students integer check (students is null or students between 1 and 100000),
+  needs text[] not null default '{}',
+  message text check (message is null or char_length(message) <= 1500),
+  status text not null default 'new' check (status in ('new','contacted','signed','closed')),
+  created_at timestamptz not null default now()
+);
+alter table public.institution_requests enable row level security;
+grant insert on public.institution_requests to anon, authenticated;
+grant select, update on public.institution_requests to authenticated;
+drop policy if exists "Anyone sends an institution request" on public.institution_requests;
+drop policy if exists "Admins manage institution requests" on public.institution_requests;
+create policy "Anyone sends an institution request" on public.institution_requests for insert to anon, authenticated
+  with check (status = 'new');
+create policy "Admins manage institution requests" on public.institution_requests for select to authenticated using (public.is_admin());
+drop policy if exists "Admins update institution requests" on public.institution_requests;
+create policy "Admins update institution requests" on public.institution_requests for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop trigger if exists anti_flood on public.institution_requests;
+create trigger anti_flood before insert on public.institution_requests for each row execute function public.anti_flood('20', '10');
+create or replace function public.notify_admins_institution() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.notifications (recipient_id, title, body, link)
+  select a.id, 'Nouvelle demande d’établissement 🏫', new.name || ' (' || new.city || ') · ' || new.contact_name || ' · ' || new.phone || '.', 'espace-admin.html#etablissements'
+  from public.profiles a where a.role = 'admin';
+  return new;
+end;
+$$;
+drop trigger if exists notify_admins_institution on public.institution_requests;
+create trigger notify_admins_institution after insert on public.institution_requests for each row execute function public.notify_admins_institution();
+
+-- ============================================================
+-- Points relais et centres de quartier
+-- ============================================================
+create table if not exists public.relay_points (
+  id bigint generated always as identity primary key,
+  name text not null check (char_length(name) between 2 and 100),
+  commune text not null check (char_length(commune) between 2 and 60),
+  quartier text check (quartier is null or char_length(quartier) <= 80),
+  address text check (address is null or char_length(address) <= 200),
+  phone text check (phone is null or char_length(phone) <= 30),
+  kinds text[] not null default '{cours}',
+  hours text check (hours is null or char_length(hours) <= 120),
+  map_url text check (map_url is null or (char_length(map_url) <= 400 and map_url ~ '^https://')),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (kinds <@ array['cours','retrait','revision']::text[] and cardinality(kinds) >= 1)
+);
+alter table public.relay_points enable row level security;
+grant select on public.relay_points to anon, authenticated;
+grant insert, update, delete on public.relay_points to authenticated;
+drop policy if exists "Anyone reads active relay points" on public.relay_points;
+drop policy if exists "Admins manage relay points" on public.relay_points;
+create policy "Anyone reads active relay points" on public.relay_points for select to anon, authenticated using (active or public.is_admin());
+create policy "Admins manage relay points" on public.relay_points for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

@@ -18,6 +18,7 @@
 <form id="examForm" class="ex-form"><select id="exExam" required></select><input id="exYear" type="number" min="2000" max="2100" required aria-label="Année"><input id="exStudent" required maxlength="40" placeholder="Élève (prénom + initiale)"><select id="exResult" required><option value="admis">✅ Admis</option><option value="echoue">❌ Non admis</option></select><input id="exMention" maxlength="40" placeholder="Mention ou rang (facultatif)"><input id="exProof" maxlength="300" placeholder="Preuve : n° de table, lien des résultats… (facultatif)"><button class="d-btn orange">Déclarer ce résultat</button></form>
 <div id="examList" style="margin-top:10px"></div></section>
 <section class="card d-card" id="availabilityCard" hidden><div class="d-head"><h2>Mes disponibilités</h2></div><form id="form"><label>Créneaux habituels<input id="availability" required placeholder="Ex. Mercredi après-midi, samedi matin"></label><label>Format de cours<select id="format"><option>À domicile</option><option>En ligne</option><option>À domicile et en ligne</option></select></label><button class="d-btn">Enregistrer</button><p class="d-flash" id="flash" role="status"></p></form></section>
+<section class="card d-card" id="progres"><div class="d-head"><h2>Progrès de mes élèves</h2></div><p class="d-sub">Bilans de niveau et exercices quotidiens faits par vos élèves avec leurs parents.</p><div id="progresList"><p class="d-sub">Chargement…</p></div></section>
 <section class="card d-card d-help"><h2>Besoin d’aide ?</h2><p>Notre équipe vous accompagne pour votre dossier et vos cours, du lundi au samedi.</p><a class="d-btn orange sm" href="https://wa.me/2250161701361">💬 Écrire sur WhatsApp</a></section>
 </aside>
 </div>
@@ -142,19 +143,32 @@ load();
     exDb.from('profiles').select('role').eq('id', u.id).single().then(function (p) { if (!p.data || p.data.role !== 'teacher') return; me = u.id; examCard.hidden = false; charger(); }); });
 })();
 </script>
-<script src="espace-nav.js"></script><script>
+<script src="progres.js"></script><script>
+(async () => {
+  const db2 = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
+  const u = (await db2.auth.getUser()).data.user; if (!u) return;
+  const cr = await db2.from('course_requests').select('id').eq('teacher_id', u.id);
+  const ids = (cr.data || []).map(c => c.id);
+  const lt = ids.length ? await db2.from('level_tests').select('*').in('course_request_id', ids).order('created_at', { ascending: false }).limit(500) : { data: [] };
+  KE_progres(document.getElementById('progresList'), lt.data || [], { enseignant: true });
+})();
+</script><script src="espace-nav.js"></script><script>
 KE_espaceNav({ nom: 'Espace enseignant', question: 'Que voulez-vous faire ?', apres: '#kpis', masquer: ['#kpis'], groupes: [
   ['Mon activité', [
     { id: 'dossier', titre: 'Mon dossier', icone: '🗂️', nom: 'Mon dossier', texte: 'Pièces, diplômes et validation' },
     { id: 'cours', titre: 'Mes cours', icone: '📚', nom: 'Mes cours', texte: 'Élèves suivis, séances, comptes rendus', compte: 'coursesCount', info: true },
     { id: 'nextCard', icone: '📅', nom: 'Prochains cours', texte: 'Les prochaines séances prévues' },
-    { id: 'notifications-card', titre: 'Notifications', icone: '🔔', nom: 'Notifications', texte: 'Messages de KONE.EDUC' }
+    { id: 'notifications-card', titre: 'Notifications', icone: '🔔', nom: 'Notifications', texte: 'Messages de KONE.EDUC' },
+    { id: 'progres', icone: '📈', nom: 'Progrès de mes élèves', texte: 'Bilans de niveau et exercices quotidiens' }
   ]],
   ['Mon profil d’enseignant', [
     { id: 'examCard', icone: '🎓', nom: 'Résultats de mes élèves', texte: 'Déclarer des résultats, gagner des badges' },
     { id: 'availabilityCard', icone: '🕒', nom: 'Mes disponibilités', texte: 'Créneaux et format de cours' }
   ]],
   ['Raccourcis', [
+    { lien: 'assistant.html', icone: '🤖', nom: 'Assistant IA', texte: 'Préparer une séance, des exercices, un compte rendu' },
+    { lien: 'annales.html', icone: '📚', nom: 'Annales corrigées', texte: 'CEPE, BEPC, BAC' },
+    { lien: 'parrainage.html', icone: '🎁', nom: 'Parrainer un collègue', texte: 'Votre code et vos récompenses' },
     { lien: 'offres.html', icone: '💼', nom: 'Offres de cours', texte: 'Postuler aux nouvelles demandes' },
     { lien: 'offres-enseignants.html', icone: '📢', nom: 'Offres KONE.EDUC', texte: 'Missions et écoles qui recrutent' },
     { lien: 'versements.html', icone: '💸', nom: 'Mes gains et reçus', texte: 'Versements et numéro de réception' },

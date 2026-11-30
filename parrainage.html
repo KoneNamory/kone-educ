@@ -1,0 +1,55 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Parrainage | KONE.EDUC</title><meta name="theme-color" content="#1559eb"><link rel="icon" href="assets/icons/favicon-48.png" type="image/png" sizes="48x48"><script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{margin:0}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="dash.css">
+<style>
+.pa-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.pa-code{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:16px 18px;border:2px dashed #fa7518;border-radius:18px;background:#fff7ec}
+.pa-code b{font:800 28px Manrope,sans-serif;letter-spacing:1px;color:#0f1f45}
+.pa-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.pa-steps{counter-reset:s;list-style:none;padding:0;margin:10px 0}
+.pa-steps li{counter-increment:s;position:relative;padding:10px 0 10px 46px;border-bottom:1px solid var(--line)}
+.pa-steps li::before{content:counter(s);position:absolute;left:0;top:8px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#1559eb;color:#fff;font-weight:800}
+.pa-rew{padding:12px 14px;border-radius:14px;background:#eaf8ef;color:#11743a;font-weight:800}
+.pa-msg{min-height:20px;font-weight:700;color:#11743a}
+@media(max-width:860px){.pa-grid{grid-template-columns:1fr}.pa-code b{font-size:22px}}
+</style><link rel="stylesheet" href="ke-theme.css"></head><body><main>
+<section class="d-hero"><div><p class="eyebrow">Parrainage</p><h1>Invitez, soyez récompensé</h1><p id="message">Recommandez KONE.EDUC à une famille ou à un collègue enseignant : quand il paie son premier mois, vous êtes récompensé.</p></div></section>
+<div class="pa-grid">
+  <section class="card d-card"><h2>Mon code de parrainage</h2>
+    <div class="pa-code"><b id="code">KE-…</b><button type="button" class="d-btn ghost sm" id="copier">Copier</button></div>
+    <p class="d-sub">Ce code est aussi votre numéro de compte. La personne invitée le saisit en s’inscrivant, ou utilise directement votre lien.</p>
+    <div class="pa-btns"><a class="d-btn orange" id="wa" target="_blank" rel="noopener" href="#">💬 Partager sur WhatsApp</a><button type="button" class="d-btn ghost" id="lienBtn">🔗 Copier mon lien</button></div>
+    <p class="pa-msg" id="msg" role="status"></p>
+    <p class="pa-rew" id="rew" hidden></p>
+    <h3 style="margin-top:18px">Comment ça marche ?</h3>
+    <ol class="pa-steps"><li>Partagez votre lien ou votre code.</li><li>La personne crée son compte KONE.EDUC avec votre lien.</li><li>Quand elle paie son premier mois de cours (ou sa première commande), KONE.EDUC vous accorde votre récompense et vous prévient.</li></ol>
+  </section>
+  <section class="card d-card"><div class="d-head"><h2>Mes filleuls</h2><span class="d-count" id="nb">0</span></div><div id="liste"><p class="d-sub">Chargement…</p></div></section>
+</div>
+</main>
+<script>
+const db = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const copie = (t, m) => { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { msg.textContent = '✓ ' + m; }, () => { prompt('Copiez :', t); }); };
+(async () => {
+  const me = (await db.auth.getUser()).data.user;
+  if (!me) { location.href = 'connexion.html?redirect=parrainage.html'; return; }
+  const prof = (await db.from('profiles').select('role, full_name').eq('id', me.id).single()).data || {};
+  const num = 'KE-' + String(me.id).replace(/-/g, '').slice(0, 8).toUpperCase();
+  const lien = 'https://www.kone-educ.com/inscription.html?parrain=' + num + (prof.role === 'teacher' ? '&role=teacher' : '');
+  code.textContent = num;
+  const texte = prof.role === 'teacher'
+    ? 'Bonjour ! J’enseigne avec KONE.EDUC : des élèves près de chez soi, paiement chaque mois par mobile money. Inscris-toi avec mon lien : ' + lien
+    : 'Bonjour ! Mes enfants suivent des cours avec KONE.EDUC : enseignants vérifiés, compte rendu après chaque séance. Inscris-toi avec mon lien : ' + lien;
+  wa.href = 'https://wa.me/?text=' + encodeURIComponent(texte);
+  copier.onclick = () => copie(num, 'Code copié.');
+  lienBtn.onclick = () => copie(lien, 'Lien copié.');
+  const o = (await db.rpc('public_offer_settings')).data || {};
+  if (o.referral_reward) { rew.hidden = false; rew.textContent = '🎁 Votre récompense : ' + o.referral_reward + ' pour chaque filleul qui paie son premier mois.'; }
+  const l = (await db.rpc('my_referrals')).data || [];
+  nb.textContent = l.length;
+  liste.innerHTML = l.length ? l.map(f => '<div class="d-item"><span class="d-av">' + (f.rewarded_at ? '🎁' : f.active ? '✅' : '⏳') + '</span><div class="d-item-main"><b>' + esc(f.first_name) + '</b><p class="d-sub">Inscrit le ' + new Date(f.joined_at).toLocaleDateString('fr-FR') + ' · ' +
+    (f.rewarded_at ? 'récompense accordée le ' + new Date(f.rewarded_at).toLocaleDateString('fr-FR') : f.active ? 'premier paiement fait : récompense en cours' : 'en attente de son premier paiement') + '</p></div></div>').join('')
+    : '<div class="d-empty"><span class="big">🎁</span><p>Pas encore de filleul. Partagez votre lien sur WhatsApp !</p></div>';
+})();
+</script>
+<script src="app.js"></script>
+</body></html>

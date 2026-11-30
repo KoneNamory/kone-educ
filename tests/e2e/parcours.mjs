@@ -387,7 +387,7 @@ await loginAs('admin','admin@kone.ci');await go('espace-admin.html#receipts');aw
 step('Admin : tous les reçus, recherche et export',(await p.locator('#allRecus a.rc-item').count())>=2&&(await p.locator('#allRecus .rc-x').count())===1);
 await p.fill('#allRecus .rc-q','Mensualité');await p.waitForTimeout(200);step('Admin : recherche dans les reçus',(await p.locator('#allRecus a.rc-item').count())>=1&&(await p.locator('#allRecus a.rc-item').filter({hasText:'Commande'}).count())===0);
 await loginAs('teacher','yao@test.ci');await go('versements.html');await p.waitForTimeout(1200);step('Enseignant : section des reçus de versements',(await p.textContent('#mesRecus')).includes('Reçus de versements'));
-await logout();await go('index.html');step('Accueil : 6 services, chiffres et démonstration de l’espace',(await p.locator('#services .kh-card').count())===6&&(await p.locator('.kh-strip b').count())===4&&(await p.locator('.kh-phone .kh-n').count())===5);
+await logout();await go('index.html');step('Accueil : 11 services, chiffres et démonstration de l’espace',(await p.locator('#services .kh-card').count())===11&&(await p.locator('.kh-strip b').count())===4&&(await p.locator('.kh-phone .kh-n').count())===5);
 await p.selectOption('#khNiv','Lycée');await p.selectOption('#khObj','ENSEA – ISE Maths');await p.selectOption('#khCom','Cocody');await p.click('#khSearch button');await p.waitForTimeout(800);
 step('Accueil : recherche rapide → réservation préremplie (niveau, concours, commune)',(await p.inputValue('select[name="level"]'))==='Lycée'&&(await p.inputValue('#preparation'))==='ENSEA – ISE Maths'&&(await p.inputValue('#commune'))==='Cocody');
 // 9 bis. Cours en ligne, résultats aux examens, badges et classement
@@ -414,6 +414,32 @@ await p.click('#booking-form button[type=submit]');await p.waitForTimeout(700);s
 await p.fill('#accPw','secret1');await p.click('#accGo');await p.waitForTimeout(1500);
 {const dd=await db();const cr=(dd.course_requests||[]).find(r=>r.student_name==='Koffi Yao');step('Visiteur : compte parent créé puis demande enregistrée (plusieurs matières, système français)',await p.locator('#booking-success').isVisible()&&!!cr&&cr.subject.includes('Philosophie')&&cr.subject.includes('Anglais')&&cr.education_system==='Système français'&&dd.profiles.some(x=>x.full_name==='Adjoua Yao'&&x.role==='parent'));}
 await go('reservation.html');await p.waitForTimeout(500);step('Réservation : villes de l’intérieur (Bouaké, Yamoussoukro…)',(await p.locator('optgroup[label="Autres villes de Côte d’Ivoire"] option').count())>=40);
+// 9 nonies. Bilan de niveau, 15 minutes par jour, parrainage, établissements, points relais
+await ctx.route('https://sigma-maths-ci-site.vercel.app/**',r=>r.abort());
+const repondre=async(box,n)=>{for(let i=0;i<n;i++){const c=await p.$$(box+' .qz-c');if(!c.length||!(await p.isVisible(box)))break;await c[0].click();await p.waitForTimeout(120);const g=await p.$(box+' .qz-go:not([disabled])');if(g&&await g.isVisible())await g.click().catch(()=>{});await p.waitForTimeout(350);const g2=await p.$(box+' .qz-go:not([disabled])');if(g2&&await g2.isVisible()&&/suivante|résultat/i.test(await g2.textContent()))await g2.click().catch(()=>{});await p.waitForTimeout(250);}};
+await logout();await go('bilan-niveau.html');await p.click('#blMat [data-m=francais]');await p.selectOption('#blClasse','3e');await p.fill('#blPrenom','Awa');await p.click('#blGo');await p.waitForTimeout(600);
+step('Bilan de niveau : 10 questions de français sans compte',await p.isVisible('#blQuiz')&&(await p.textContent('#blQuiz .qz-top')).includes('/ 10'));
+await repondre('#blQuiz',12);await p.waitForTimeout(500);
+step('Bilan de niveau : résultat, compétences et corrigé',await p.isVisible('#blRes')&&(await p.locator('#blRes .qz-comp tr').count())>=3&&(await p.locator('#blCor .qz-cor').count())===10&&(await p.evaluate(()=>!!localStorage.getItem('ke_bilan_attente'))));
+await loginAs('parent','mariam@test.ci');await go('bilan-niveau.html');await p.waitForTimeout(1200);
+{const dd=await db();step('Bilan de niveau : enregistré après connexion, relié au cours de l’enfant',await p.isVisible('#blSaved')&&(dd.level_tests||[]).some(x=>x.kind==='bilan'&&x.student_name==='Awa'&&x.subject==='francais'&&x.course_request_id));}
+await go('pratique.html');await p.waitForTimeout(900);await p.click('#mat [data-m=francais]');await p.click('#go');await p.waitForTimeout(600);
+step('15 minutes par jour : 8 questions avec correction immédiate',await p.isVisible('#quiz')&&(await p.textContent('#quiz .qz-top')).includes('/ 8'));
+await repondre('#quiz',10);await p.waitForTimeout(600);
+{const dd=await db();step('15 minutes par jour : séance enregistrée et série de jours',await p.isVisible('#res')&&(await p.textContent('#res .pr-flame')).includes('1')&&(dd.level_tests||[]).some(x=>x.kind==='pratique'));}
+await go('espace-parent.html#progres');await p.waitForTimeout(1200);step('Espace parent : progrès de l’enfant (bilan et exercices)',(await p.textContent('#progresList')).includes('Awa')&&(await p.textContent('#progresList')).includes('Dernier bilan'));
+await go('parrainage.html');await p.waitForTimeout(900);step('Parrainage : code KE- et lien WhatsApp',/^KE-[0-9A-Z]{4,8}$/.test((await p.textContent('#code')).trim())&&(await p.getAttribute('#wa','href')).includes('parrain%3DKE-'));
+await go('reservation.html?formule=reussite');await p.waitForTimeout(500);step('Réservation : formule choisie depuis les tarifs',(await p.inputValue('#formula'))==='reussite');
+await logout();await go('offre-etablissements.html');await p.fill('#eName','Groupe scolaire Test');await p.selectOption('#eKind','groupe');await p.fill('#eCity','Yopougon');await p.fill('#eContact','M. Diallo');await p.fill('#ePhone','0707070707');await tick('#eNeeds input[value="Épreuves blanches corrigées"]');await p.click('#eBtn');await p.waitForTimeout(600);
+{const dd=await db();step('Offre établissements : demande envoyée sans compte',await p.isVisible('#etOk')&&(dd.institution_requests||[]).length===1&&dd.institution_requests[0].needs.includes('Épreuves blanches corrigées'));}
+await loginAs('admin','admin@kone.ci');await go('espace-admin.html#etablissements');await p.waitForTimeout(1200);
+step('Admin : demande d’établissement visible',(await p.textContent('#etList')).includes('Groupe scolaire Test'));
+await adm('relais');await p.fill('#rlName','Bibliothèque de Yopougon');await p.fill('#rlCommune','Yopougon');await p.fill('#rlHours','Mer. et sam. 9 h – 17 h');await p.click('#rlForm button');await p.waitForTimeout(600);
+{const dd=await db();step('Admin : point relais ajouté',(dd.relay_points||[]).length===1&&(await p.textContent('#rlList')).includes('Bibliothèque'));}
+await adm('bilansAdmin');step('Admin : bilans et exercices suivis',(await p.textContent('#blKpis')).includes('bilan')&&(await p.textContent('#blAdminList')).includes('Awa'));
+step('Admin : rubriques annales, IA et parrainage présentes',(await p.locator('.adm-tile[data-go="annalesAdmin"]').count())===1&&(await p.locator('.adm-tile[data-go="iaAdmin"]').count())===1&&(await p.locator('.adm-tile[data-go="parrainages"]').count())===1);
+await logout();await go('points-relais.html');await p.waitForTimeout(900);step('Points relais : liste publique par commune',(await p.textContent('#prList')).includes('Bibliothèque de Yopougon'));
+await go('annales.html');await p.waitForTimeout(800);step('Annales : page publique (liste vide expliquée)',(await p.textContent('#anList')).includes('bientôt'));
 // 10. Visiteur : formulaire de contact
 await logout();await go('contact.html');await p.fill('input[name=name]','Visiteur');await p.fill('input[name=email]','v@test.ci');
 const so=await p.$$eval('select[name=subject] option',o=>o.map(x=>x.value||x.textContent).filter(Boolean));await p.selectOption('select[name=subject]',{index:1});await p.fill('textarea[name=message]','Bonjour');

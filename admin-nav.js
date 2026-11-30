@@ -36,6 +36,16 @@
       ['joboffers', '📢', 'Offres KONE.EDUC', 'Publier des offres, candidatures'],
       ['schools', '🏫', 'Écoles qui recrutent', 'Demandes des établissements']
     ]],
+    ['Pédagogie', [
+      ['bilansAdmin', '📊', 'Bilans et exercices', 'Bilans de niveau, 15 minutes par jour'],
+      ['annalesAdmin', '📚', 'Annales corrigées', 'Publier sujets et corrigés'],
+      ['iaAdmin', '🤖', 'Assistant IA', 'Questions posées, utilisation']
+    ]],
+    ['Développement', [
+      ['parrainages', '🎁', 'Parrainage et offres', 'Filleuls, récompenses, réduction fratrie'],
+      ['etablissements', '🎓', 'Demandes d’établissements', 'Écoles intéressées par l’offre'],
+      ['relais', '📍', 'Points relais', 'Lieux partenaires, cours en groupe']
+    ]],
     ['Réglages', [
       ['emailCard', '✉️', 'Notifications par e-mail', 'Qui reçoit quels e-mails'],
       ['security', '🔐', 'Sécurité et sauvegarde', 'Sauvegardes, accès, protections']

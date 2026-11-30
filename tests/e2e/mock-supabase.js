@@ -344,6 +344,17 @@
           return { id: r.id, rating: r.rating, comment: r.comment, created_at: r.created_at, author: short(pp.full_name), level: cr.school_level, subject: cr.subject };
         }) }, error: null };
     }
+    if (name === 'public_offer_settings') { var zo = load(); return { data: zo.__offer || {}, error: null }; }
+    if (name === 'admin_set_offer_settings') { var zs = load(); zs.__offer = { sibling_discount: a.p_sibling || null, referral_reward: a.p_reward || null }; save(zs); return { data: null, error: null }; }
+    if (name === 'set_my_referrer' || name === 'my_referrals' || name === 'admin_referrals' || name === 'annale_downloaded' || name === 'admin_mark_referral_rewarded') {
+      var zr = load(), meR = JSON.parse(localStorage.getItem('__ke_user') || 'null');
+      if (name === 'set_my_referrer') { var code = String(a.p_code || '').toUpperCase().replace(/^KE-?/, ''), par = (zr.profiles || []).find(function (x) { return String(x.id).replace(/-/g, '').slice(0, 8).toUpperCase() === code; });
+        if (!par) return { data: null, error: { message: 'Code de parrainage introuvable' } }; var mp = (zr.profiles || []).find(function (x) { return meR && x.id === meR.id; });
+        if (mp && !mp.referred_by && mp.id !== par.id) { mp.referred_by = par.id; mp.referred_at = new Date().toISOString(); save(zr); } log(['rpc', name, code]); return { data: 'ok', error: null }; }
+      if (name === 'my_referrals') return { data: (zr.profiles || []).filter(function (x) { return meR && x.referred_by === meR.id; }).map(function (x) { return { first_name: String(x.full_name).split(' ')[0], joined_at: x.referred_at, active: false, rewarded_at: null }; }), error: null };
+      if (name === 'admin_referrals') return { data: (zr.profiles || []).filter(function (x) { return x.referred_by; }).map(function (x) { var pp = (zr.profiles || []).find(function (y) { return y.id === x.referred_by; }) || {}; return { filleul_id: x.id, filleul: x.full_name, parrain_id: pp.id, parrain: pp.full_name, parrain_phone: pp.phone, joined_at: x.referred_at, active: false, rewarded_at: null }; }), error: null };
+      return { data: null, error: null };
+    }
     if (name !== 'public_teachers') return { data: null, error: { message: 'function not found' } };
     var db = load();
     var out = (db.teacher_profiles || []).filter(function (t) { return t.approved; }).map(function (t) {

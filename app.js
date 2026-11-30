@@ -1,4 +1,5 @@
 // Barre de navigation des espaces connectés : liens selon le rôle, nom de l'utilisateur, déconnexion.
+try { var kePar = new URLSearchParams(location.search).get('parrain'); if (kePar) localStorage.setItem('ke_parrain', kePar); } catch (e) {}
 (function () {
   var client = typeof db !== 'undefined' ? db : supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
   // Icônes du menu (traits simples, couleur du texte)
@@ -28,10 +29,12 @@
   // Menu de chaque type de compte, par rubriques : [titre, [[page, libellé, icône], …]]
   var MENU = {
     parent: [['Mon suivi', [['espace-parent.html', 'Tableau de bord', 'grid'], ['planning.html', 'Planning des cours', 'cal'], ['ressources.html', 'Ressources', 'book']]],
+      ['Progresser', [['bilan-niveau.html', 'Bilan de niveau', 'chart'], ['pratique.html', '15 minutes par jour', 'cal'], ['annales.html', 'Annales corrigées', 'file'], ['assistant.html', 'Aide aux devoirs (IA)', 'help']]],
       ['Paiements', [['paiements.html', 'Mensualités et reçus', 'card']]],
       ['Boutique', [['mes-commandes.html', 'Mes commandes', 'bag'], ['boutique.html', 'Boutique scolaire', 'store'], ['espace-vendeur.html', 'Ma boutique (vendre)', 'store']]],
       ['Nouveau', [['reservation.html', 'Nouvelle demande de cours', 'plus']]]],
     teacher: [['Mon activité', [['espace-enseignant.html', 'Tableau de bord', 'grid'], ['planning.html', 'Planning des cours', 'cal'], ['ressources.html', 'Ressources', 'book']]],
+      ['Outils', [['assistant.html', 'Assistant IA', 'help'], ['annales.html', 'Annales corrigées', 'file']]],
       ['Opportunités', [['offres-enseignants.html', 'Offres KONE.EDUC', 'mega'], ['offres.html', 'Offres de cours', 'brief']]],
       ['Mes revenus', [['versements.html', 'Mes gains et reçus', 'coins']]],
       ['Boutique', [['mes-commandes.html', 'Mes commandes', 'bag'], ['espace-vendeur.html', 'Ma boutique (vendre)', 'store']]]],
@@ -58,13 +61,15 @@
       var prof = p.data || {}, groups = MENU[prof.role] || [];
       var name = prof.full_name || u.email || '';
       var num = 'KE-' + String(u.id).replace(/-/g, '').slice(0, 8).toUpperCase();
+      // Lien de parrainage reçu avant l'inscription : appliqué une seule fois au nouveau compte
+      try { var par = localStorage.getItem('ke_parrain'); if (par && !prof.referred_by && prof.role && prof.role !== 'admin') client.rpc('set_my_referrer', { p_code: par }).then(function () { try { localStorage.removeItem('ke_parrain'); } catch (e) {} }); } catch (e) {}
       // Menu latéral : photo, nom, numéro de compte, rubriques
       var side = document.createElement('aside');
       side.className = 'ke-side'; side.id = 'keSide'; side.setAttribute('aria-label', 'Menu de mon espace');
       var link = function (l) { var cur = l[0] === page || (l[0].indexOf('#') > 0 && l[0] === page + location.hash); return '<a href="' + l[0] + '"' + (cur ? ' aria-current="page"' : '') + '>' + icon(l[2]) + '<span>' + l[1] + '</span></a>'; };
       side.innerHTML = '<div class="ke-side-head"><a href="mon-profil.html" class="ke-side-me" title="Modifier ma photo et mon profil">' + avatarHtml(prof.avatar_url, name, 'ke-side-av') + '<span class="ke-side-cam" aria-hidden="true">📷</span></a><div class="ke-side-id"><b>' + esc(name) + '</b><small>' + esc(ROLE[prof.role] || '') + ' · ' + num + '</small></div><button type="button" class="ke-side-x" aria-label="Fermer le menu">' + icon('close') + '</button></div>'
         + '<nav class="ke-app-nav">' + groups.map(function (g) { return '<p class="ke-side-t">' + g[0] + '</p>' + g[1].map(link).join(''); }).join('')
-        + '<p class="ke-side-t">Mon compte</p>' + link(['mon-profil.html', 'Mon profil et ma photo', 'user']) + '<a href="https://wa.me/2250161701361" target="_blank" rel="noopener">' + icon('help') + '<span>Aide (WhatsApp)</span></a></nav>'
+        + '<p class="ke-side-t">Mon compte</p>' + link(['mon-profil.html', 'Mon profil et ma photo', 'user']) + (prof.role !== 'admin' ? link(['parrainage.html', 'Parrainage', 'plus']) : '') + '<a href="https://wa.me/2250161701361" target="_blank" rel="noopener">' + icon('help') + '<span>Aide (WhatsApp)</span></a></nav>'
         + '<button type="button" class="ke-side-out">' + icon('out') + '<span>Se déconnecter</span></button>';
       var veil = document.createElement('div'); veil.className = 'ke-side-veil';
       document.body.insertBefore(side, bar.nextSibling); document.body.insertBefore(veil, side.nextSibling);
