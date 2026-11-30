@@ -1,3 +1,4 @@
+try { var kePar = new URLSearchParams(location.search).get('parrain'); if (kePar) localStorage.setItem('ke_parrain', kePar); } catch (e) {}
 // Menu mobile et bouton WhatsApp des pages publiques KONE.EDUC
 (function () {
   // Numéro WhatsApp au format international sans « + » ni espaces, ex. '2250700000000'. Vide = bouton masqué.

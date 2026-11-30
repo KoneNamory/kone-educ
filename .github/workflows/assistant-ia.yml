@@ -1,0 +1,30 @@
+# Installe ou met à jour l'assistant IA (fonction serveur Supabase + clé de l'API Claude).
+# À lancer à la main (Actions → « Assistant IA » → Run workflow) après avoir ajouté les secrets GitHub :
+# SUPABASE_ACCESS_TOKEN et ANTHROPIC_API_KEY (clé créée sur console.anthropic.com).
+name: Assistant IA
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: lbhklzkwcgcjkeskwphz
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Vérifier les secrets
+        run: |
+          for S in SUPABASE_ACCESS_TOKEN ANTHROPIC_API_KEY; do
+            if [ -z "${!S}" ]; then echo "::error::Secret $S manquant (Settings → Secrets and variables → Actions)."; exit 1; fi
+          done
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Enregistrer la clé de l'API Claude (chiffrée chez Supabase)
+        run: supabase secrets set --project-ref "$PROJECT_REF" ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY"
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Déployer la fonction de l'assistant
+        run: supabase functions deploy assistant-ia --project-ref "$PROJECT_REF"

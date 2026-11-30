@@ -8,6 +8,8 @@
 <aside class="d-col">
 <section class="card d-card" id="nextCard"><div class="d-head"><h2>📅 Prochains cours</h2><a class="d-link" href="planning.html">Planning →</a></div><div id="nextList"><p class="d-sub">Chargement…</p></div></section><section class="card d-card"><div class="d-head"><h2>Notifications</h2></div><div id="notifications">Chargement…</div></section>
 <section class="card d-card"><div class="d-head"><h2>Paiements</h2><span id="payPill"></span></div><p class="d-sub" id="payText">Chargement…</p><div class="d-actions"><a class="d-btn sm" href="paiements.html">💳 Mes paiements</a></div></section>
+<section class="card d-card" id="progres"><div class="d-head"><h2>Progrès de mes enfants</h2><a class="d-link" href="pratique.html">Exercices →</a></div><div id="progresList"><p class="d-sub">Chargement…</p></div></section>
+<section class="card d-card" id="avisCard" hidden><div class="d-head"><h2>⭐ Votre avis compte</h2></div><p class="d-sub">Votre avis aide d’autres familles à choisir et récompense les enseignants sérieux.</p><div id="avisList"></div></section>
 <section class="card d-card d-help"><h2>Besoin d’aide ?</h2><p>Une question sur un cours ou un paiement ? Notre équipe vous répond du lundi au samedi.</p><a class="d-btn orange sm" href="https://wa.me/2250161701361">💬 Écrire sur WhatsApp</a></section>
 </aside>
 </div>
@@ -88,13 +90,38 @@ load();
     fbBanner.innerHTML = todo.map(x => { const k = by[x.course_request_id] || {}; return '<a class="fb-banner" href="avis-premier-cours.html?cours=' + x.course_request_id + '"><span>💬</span><div><b>Comment s’est passé le premier cours de ' + esc(k.subject) + ' de ' + esc(k.student_name) + ' ?</b><small>Répondez en un clic : 👍 ou 👎</small></div><em>Donner mon avis →</em></a>'; }).join('');
   } catch (e) {}
 })();
+</script><span id="nAvis" hidden></span><script src="progres.js"></script><script>
+(async () => {
+  const db2 = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
+  const u = (await db2.auth.getUser()).data.user; if (!u) return;
+  const [lt, cr, rv] = await Promise.all([
+    db2.from('level_tests').select('*').eq('parent_id', u.id).order('created_at', { ascending: false }).limit(300),
+    db2.from('course_requests').select('id, student_name, subject, teacher_id').eq('parent_id', u.id).not('teacher_id', 'is', null),
+    db2.from('reviews').select('course_request_id').eq('parent_id', u.id)]);
+  KE_progres(document.getElementById('progresList'), lt.data || []);
+  const deja = new Set((rv.data || []).map(r => r.course_request_id)), a = (cr.data || []).filter(c => !deja.has(c.id));
+  if (a.length) {
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    document.getElementById('avisList').innerHTML = a.map(c => '<div class="d-actions"><a class="d-btn orange sm" href="suivi.html?cours=' + c.id + '#reviewBox">⭐ Noter le cours de ' + esc(c.student_name) + ' (' + esc(c.subject) + ')</a></div>').join('');
+    document.getElementById('avisCard').hidden = false; document.getElementById('nAvis').textContent = a.length;
+  }
+})();
 </script><script src="espace-nav.js"></script><script>
 KE_espaceNav({ nom: 'Espace parent', question: 'Que voulez-vous faire ?', apres: '#kpis', masquer: ['#kpis', '#fbBanner'], groupes: [
   ['Le suivi de mes enfants', [
     { id: 'demandes', titre: 'Mes demandes de cours', icone: '📝', nom: 'Mes demandes de cours', texte: 'Enseignant attribué, séances, comptes rendus', compte: 'count', info: true },
     { id: 'nextCard', icone: '📅', nom: 'Prochains cours', texte: 'Les prochaines séances prévues' },
     { id: 'notifications-card', titre: 'Notifications', icone: '🔔', nom: 'Notifications', texte: 'Messages de KONE.EDUC et des enseignants' },
-    { id: 'paiements-card', titre: 'Paiements', icone: '💳', nom: 'Paiements', texte: 'Ce qu’il reste à payer' }
+    { id: 'paiements-card', titre: 'Paiements', icone: '💳', nom: 'Paiements', texte: 'Ce qu’il reste à payer' },
+    { id: 'progres', icone: '📈', nom: 'Progrès de mes enfants', texte: 'Bilans, exercices, série de jours' },
+    { id: 'avisCard', icone: '⭐', nom: 'Donner mon avis', texte: 'Noter l’enseignant de votre enfant', compte: 'nAvis' }
+  ]],
+  ['Faire progresser mon enfant', [
+    { lien: 'bilan-niveau.html', icone: '📊', nom: 'Bilan de niveau gratuit', texte: 'Maths et français, en 10 minutes' },
+    { lien: 'pratique.html', icone: '⏱️', nom: '15 minutes par jour', texte: 'Exercices corrigés et série de jours' },
+    { lien: 'annales.html', icone: '📚', nom: 'Annales corrigées', texte: 'CEPE, BEPC, BAC à télécharger' },
+    { lien: 'assistant.html', icone: '🤖', nom: 'Aide aux devoirs', texte: 'L’assistant guide sans donner la réponse' },
+    { lien: 'parrainage.html', icone: '🎁', nom: 'Parrainer une famille', texte: 'Votre code et vos récompenses' }
   ]],
   ['Raccourcis', [
     { lien: 'reservation.html', icone: '➕', nom: 'Nouvelle demande', texte: 'Réserver un autre enseignant' },

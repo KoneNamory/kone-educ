@@ -1,0 +1,120 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>15 minutes par jour | KONE.EDUC</title><meta name="theme-color" content="#1559eb"><link rel="icon" href="assets/icons/favicon-48.png" type="image/png" sizes="48x48"><script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{margin:0}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="dash.css"><link rel="stylesheet" href="quiz.css">
+<style>
+.pr-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;margin-top:18px;align-items:start}
+.pr-form label{display:block;margin-top:12px;font-weight:800}
+.pr-form select,.pr-form input{width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.pr-two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.pr-mat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.pr-mat button{padding:14px;border:2px solid var(--line);border-radius:16px;background:#fff;font:800 16px Manrope,sans-serif;color:var(--ink);cursor:pointer;margin:0;width:100%;box-shadow:none}
+.pr-mat button.on{border-color:#1559eb;background:#eaf1ff}
+.pr-streak{text-align:center}
+.pr-flame{font:800 54px/1 Manrope,sans-serif;color:#fa7518}.pr-flame small{display:block;margin-top:6px;font:700 14px "DM Sans",sans-serif;color:var(--mut)}
+.pr-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.pr-days span{display:grid;place-items:center;aspect-ratio:1;border-radius:10px;background:#eef3fb;color:#8a96b0;font:800 12px "DM Sans",sans-serif}
+.pr-days span.on{background:linear-gradient(135deg,#fa7518,#ff9a3d);color:#fff}.pr-days span.today{outline:2px solid #1559eb}
+.pr-hist{width:100%;border-collapse:collapse;font-size:14px}.pr-hist td{padding:8px 4px;border-bottom:1px solid var(--line)}.pr-hist td:last-child{text-align:right;font-weight:800}
+.pr-done{padding:12px 14px;border-radius:14px;background:#eaf8ef;color:#11743a;font-weight:700;margin-top:12px}
+@media(max-width:900px){.pr-grid{grid-template-columns:1fr}.pr-two{grid-template-columns:1fr}}
+</style><link rel="stylesheet" href="ke-theme.css"></head><body><main>
+<section class="d-hero"><div><p class="eyebrow">Exercices quotidiens</p><h1>15 minutes par jour</h1><p id="message">8 questions par jour, corrigées et expliquées : de petits pas réguliers, une progression visible.</p></div><div class="d-hero-cta"><a class="d-btn light" href="bilan-niveau.html">📊 Bilan de niveau</a></div></section>
+<div class="pr-grid">
+  <div>
+    <section class="card d-card pr-form" id="setup"><h2>Exercices du jour</h2>
+      <div class="pr-two"><label>Enfant<select id="enfant"></select></label><label id="nouveauBox" hidden>Prénom<input id="nouveau" maxlength="40" placeholder="Prénom de l’enfant"></label></div>
+      <label>Matière</label><div class="pr-mat" id="mat"><button type="button" data-m="maths" class="on">📐 Mathématiques</button><button type="button" data-m="francais">📖 Français</button></div>
+      <div class="pr-two"><label>Classe<select id="classe"></select></label><label id="progBox">Programme<select id="prog"><option value="ci">Ivoirien</option><option value="fr">Français</option></select></label></div>
+      <div id="etat"></div>
+      <div class="qz-btns" style="justify-content:flex-start"><button type="button" class="qz-btn orange" id="go">Commencer (8 questions) →</button></div>
+    </section>
+    <section class="qz" id="quiz" hidden></section>
+    <section class="qz qz-res" id="res" hidden></section>
+  </div>
+  <aside>
+    <section class="card d-card pr-streak"><h2 id="serieTitre">Série de jours</h2><div class="pr-flame" id="flame">🔥 0<small>jour d’affilée</small></div><div class="pr-days" id="days"></div></section>
+    <section class="card d-card"><h2>Dernières séances</h2><table class="pr-hist"><tbody id="hist"><tr><td>Chargement…</td></tr></tbody></table></section>
+  </aside>
+</div>
+</main>
+<script src="questions.js"></script><script src="quiz.js"></script><script>
+const db = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
+const Q = KE_QUIZ, esc = Q.esc;
+let me = null, lignes = [], cours = [], matiere = 'maths';
+// Abidjan est à l’heure GMT toute l’année : la date du jour est la date UTC
+const aujourdhui = () => new Date().toISOString().slice(0, 10);
+classe.innerHTML = Q.CLASSES.map(c => '<option value="' + c[0] + '">' + c[1] + '</option>').join('');
+function nomEnfant() { return enfant.value === '__new' ? nouveau.value.trim() : enfant.value; }
+function mesLignes() { const n = nomEnfant().toLowerCase(); return lignes.filter(l => (l.student_name || '').toLowerCase() === n); }
+function majProg() { progBox.style.visibility = matiere === 'maths' && Q.groupe(classe.value) !== 'primaire' && classe.value !== '6e' ? 'visible' : 'hidden'; }
+function serie(rows) {
+  const jours = new Set(rows.filter(r => r.kind === 'pratique').map(r => r.day));
+  let n = 0, d = new Date(aujourdhui() + 'T12:00:00Z');
+  if (!jours.has(d.toISOString().slice(0, 10))) d.setUTCDate(d.getUTCDate() - 1);
+  while (jours.has(d.toISOString().slice(0, 10))) { n++; d.setUTCDate(d.getUTCDate() - 1); }
+  return { n, jours };
+}
+function afficher() {
+  const rows = mesLignes(), s = serie(rows), nom = nomEnfant() || 'votre enfant';
+  serieTitre.textContent = 'Série de ' + nom;
+  flame.innerHTML = '🔥 ' + s.n + '<small>jour' + (s.n > 1 ? 's' : '') + ' d’affilée</small>';
+  const t = new Date(aujourdhui() + 'T12:00:00Z'), cases = [];
+  for (let i = 13; i >= 0; i--) { const d = new Date(t); d.setUTCDate(t.getUTCDate() - i); const k = d.toISOString().slice(0, 10); cases.push('<span class="' + (s.jours.has(k) ? 'on' : '') + (i === 0 ? ' today' : '') + '" title="' + k + '">' + d.getUTCDate() + '</span>'); }
+  days.innerHTML = cases.join('');
+  const p = rows.filter(r => r.kind === 'pratique').slice(0, 8);
+  hist.innerHTML = p.length ? p.map(r => '<tr><td>' + new Date(r.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + (r.subject === 'maths' ? '📐' : '📖') + ' ' + esc(Q.nomClasse(r.level)) + '</td><td>' + r.score + ' / ' + r.total + '</td></tr>').join('') : '<tr><td>Aucune séance pour l’instant.</td></tr>';
+  const fait = rows.some(r => r.kind === 'pratique' && r.day === aujourdhui() && r.subject === matiere);
+  etat.innerHTML = fait ? '<p class="pr-done">✅ Exercices du jour faits en ' + (matiere === 'maths' ? 'mathématiques' : 'français') + '. Bravo ! Vous pouvez en refaire une série.</p>' : '';
+  go.textContent = fait ? 'Encore 8 questions →' : 'Commencer (8 questions) →';
+  // Classe : celle du dernier bilan ou de la dernière séance pour cette matière
+  const der = rows.find(r => r.subject === matiere);
+  if (der && Q.CLASSES.some(c => c[0] === der.level)) { classe.value = der.level; if (der.details && der.details.programme) prog.value = der.details.programme; }
+  majProg();
+}
+mat.onclick = e => { const b = e.target.closest('button'); if (!b) return; matiere = b.dataset.m; mat.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); afficher(); };
+classe.onchange = majProg;
+enfant.onchange = () => { nouveauBox.hidden = enfant.value !== '__new'; afficher(); };
+nouveau.oninput = afficher;
+
+go.onclick = async () => {
+  const nom = nomEnfant();
+  if (!nom) { nouveau.focus(); alert('Indiquez le prénom de l’enfant.'); return; }
+  go.disabled = true; go.textContent = 'Préparation…';
+  const d = await Q.charger(matiere, classe.value, prog.value);
+  const vues = [].concat.apply([], mesLignes().slice(0, 60).map(r => (r.details && r.details.ids) || []));
+  const qs = Q.tirer(d.questions, 8, vues);
+  go.disabled = false; afficher();
+  setup.hidden = true; res.hidden = true; quiz.hidden = false; quiz.scrollIntoView({ behavior: 'smooth' });
+  Q.lancer(quiz, qs, 'pratique', async b => {
+    quiz.hidden = true; res.hidden = false;
+    const c = cours.find(x => (x.student_name || '').trim().toLowerCase().split(' ')[0] === nom.toLowerCase().split(' ')[0]);
+    const row = { parent_id: me.id, course_request_id: c ? c.id : null, student_name: nom, kind: 'pratique', subject: matiere, level: classe.value, score: b.score, total: b.total,
+      details: { competences: b.competences, ids: b.ids, faux: b.faux, programme: prog.value, source: d.source } };
+    const x = await db.from('level_tests').insert(row).select().single();
+    if (!x.error && x.data) lignes.unshift(x.data); else lignes.unshift(Object.assign({ created_at: new Date().toISOString(), day: aujourdhui() }, row));
+    const s = serie(mesLignes()), a = Q.appreciation(b.score, b.total);
+    res.innerHTML = '<div class="pr-flame">🔥 ' + s.n + '<small>jour' + (s.n > 1 ? 's' : '') + ' d’affilée pour ' + esc(nom) + '</small></div>' +
+      '<div class="qz-ring" style="--p:' + Math.round(b.score / b.total * 100) + '"><span>' + b.score + '/' + b.total + '</span></div><span class="qz-tag ' + a[1] + '">' + a[0] + '</span>' +
+      (x.error ? '<p class="qz-note" style="background:#fdecea">Résultat non enregistré : ' + esc(x.error.message) + '</p>' : '<p class="qz-note">✓ Séance enregistrée. ' + (c ? 'L’enseignant de ' + esc(nom) + ' la verra.' : '') + ' Revenez demain pour continuer la série !</p>') +
+      '<div class="qz-btns"><button type="button" class="qz-btn orange" id="encore">Encore 8 questions</button><a class="qz-btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('🔥 ' + nom + ' a fait ' + s.n + ' jour(s) d’exercices d’affilée sur KONE.EDUC ! ' + b.score + '/' + b.total + ' aujourd’hui. https://www.kone-educ.com/pratique.html') + '">Partager sur WhatsApp</a></div>' +
+      '<p class="qz-src">Questions : ' + esc(d.source) + '</p>';
+    encore.onclick = () => { res.hidden = true; setup.hidden = false; go.click(); };
+    afficher();
+  });
+};
+
+(async () => {
+  me = (await db.auth.getUser()).data.user;
+  if (!me) { location.href = 'connexion.html?redirect=pratique.html'; return; }
+  const [c, l] = await Promise.all([
+    db.from('course_requests').select('id, student_name, school_level').eq('parent_id', me.id),
+    db.from('level_tests').select('*').eq('parent_id', me.id).order('created_at', { ascending: false }).limit(400)
+  ]);
+  cours = c.data || []; lignes = l.data || [];
+  const noms = [];
+  cours.concat(lignes).forEach(x => { const n = (x.student_name || '').trim(); if (n && !noms.some(m => m.toLowerCase() === n.toLowerCase())) noms.push(n); });
+  enfant.innerHTML = noms.map(n => '<option>' + esc(n) + '</option>').join('') + '<option value="__new">➕ Autre enfant</option>';
+  if (!noms.length) { enfant.value = '__new'; nouveauBox.hidden = false; }
+  afficher();
+})();
+</script>
+<script src="app.js"></script>
+</body></html>

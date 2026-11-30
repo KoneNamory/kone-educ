@@ -1,0 +1,31 @@
+/* Questionnaires KONE.EDUC : bilan de niveau et « 15 minutes par jour » */
+.qz{max-width:760px;margin:0 auto;padding:22px;border:1px solid #e3ebf8;border-radius:24px;background:#fff;box-shadow:0 18px 50px rgba(21,61,140,.08);color:#102149;font-family:"DM Sans",Arial,sans-serif}
+.qz-top{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:14px;color:#5b6884}
+.qz-s{padding:3px 10px;border-radius:99px;background:#eaf1ff;color:#1559eb;font-size:12.5px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qz-bar{height:8px;margin:10px 0 18px;border-radius:99px;background:#eef3fb;overflow:hidden}.qz-bar i{display:block;height:100%;background:linear-gradient(90deg,#1559eb,#fa7518);border-radius:99px;transition:width .3s}
+.qz-q{font:800 clamp(18px,2.6vw,22px)/1.4 Manrope,"DM Sans",sans-serif;margin-bottom:16px}.qz-q small{display:block;margin-top:6px;font:700 13px "DM Sans",sans-serif;color:#b54d00}
+.qz-o{display:grid;gap:10px}
+.qz-c{display:flex;gap:12px;align-items:center;width:100%;margin:0;padding:14px 16px;border:2px solid #e3ebf8;border-radius:16px;background:#fff;color:#102149;font:600 16px/1.4 "DM Sans",sans-serif;text-align:left;cursor:pointer;box-shadow:none;transition:border-color .15s,background .15s,transform .1s}
+.qz-c:hover{border-color:#9fbaf5}.qz-c:active{transform:scale(.99)}
+.qz-c b{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#eef3fb;font:800 14px Manrope,sans-serif}
+.qz-c.on{border-color:#1559eb;background:#eaf1ff}.qz-c.on b{background:#1559eb;color:#fff}
+.qz-c.good{border-color:#15803d;background:#eaf8ef}.qz-c.good b{background:#15803d;color:#fff}
+.qz-c.bad{border-color:#d92d20;background:#fdecea}.qz-c.bad b{background:#d92d20;color:#fff}
+.qz-fb{margin-top:14px;padding:14px 16px;border-radius:14px}.qz-fb.ok{background:#eaf8ef;color:#11743a}.qz-fb.ko{background:#fff4ed;color:#9a3f00}.qz-fb p{margin:6px 0 0;color:#26365c}
+.qz-acts{display:flex;justify-content:flex-end;margin-top:18px}
+.qz-go{padding:14px 22px;border:0;border-radius:14px;background:linear-gradient(135deg,#fa7518,#ff9a3d);color:#fff;font:800 16px "DM Sans",sans-serif;cursor:pointer;box-shadow:0 10px 24px rgba(250,117,24,.3);width:auto;margin:0}
+.qz-go:disabled{opacity:.45;box-shadow:none;cursor:default}
+.qz-cor{margin:8px 0;padding:10px 14px;border:1px solid #e3ebf8;border-radius:14px}.qz-cor summary{cursor:pointer;font-weight:700}.qz-cor ul{margin:8px 0;padding-left:20px}
+.qz-cor li.good{color:#11743a;font-weight:800}.qz-cor li.bad{color:#b42318;text-decoration:line-through}.qz-cor p{margin:4px 0 0;color:#5b6884}
+.qz-res{text-align:center}
+.qz-ring{--p:0;display:grid;place-items:center;width:150px;height:150px;margin:6px auto 14px;border-radius:50%;background:conic-gradient(#1559eb calc(var(--p)*1%),#eef3fb 0)}
+.qz-ring span{display:grid;place-items:center;width:118px;height:118px;border-radius:50%;background:#fff;font:800 34px Manrope,sans-serif}.qz-ring small{display:block;font:700 13px "DM Sans",sans-serif;color:#5b6884}
+.qz-tag{display:inline-block;padding:6px 14px;border-radius:99px;font-weight:800}.qz-tag.ok{background:#eaf8ef;color:#11743a}.qz-tag.mid{background:#fff4ed;color:#b54d00}.qz-tag.bad{background:#fdecea;color:#b42318}
+.qz-comp{width:100%;margin:14px 0;border-collapse:collapse;text-align:left;font-size:15px}.qz-comp td{padding:9px 6px;border-bottom:1px solid #eef3fb}.qz-comp td:last-child{text-align:right;font-weight:800;white-space:nowrap}
+.qz-dot{display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%}
+.qz-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+.qz-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:14px;border:1px solid #cfdcf5;background:#fff;color:#1559eb;font:800 15px "DM Sans",sans-serif;text-decoration:none;cursor:pointer;margin:0;width:auto}
+.qz-btn.fill{border:0;background:linear-gradient(135deg,#1559eb,#3d7bff);color:#fff;box-shadow:0 10px 24px rgba(21,89,235,.25)}.qz-btn.orange{border:0;background:linear-gradient(135deg,#fa7518,#ff9a3d);color:#fff}
+.qz-note{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#f3f7ff;color:#26365c;font-size:14.5px;text-align:left}
+.qz-src{margin-top:10px;font-size:12.5px;color:#8a96b0;text-align:center}
+@media(max-width:600px){.qz{padding:16px;border-radius:18px}.qz-c{padding:12px}.qz-btn{flex:1 1 100%}}

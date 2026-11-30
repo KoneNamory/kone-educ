@@ -1,0 +1,110 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Assistant IA | KONE.EDUC</title><meta name="theme-color" content="#1559eb"><link rel="icon" href="assets/icons/favicon-48.png" type="image/png" sizes="48x48"><script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body{margin:0}</style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="dash.css">
+<style>
+.ia-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px}
+.ia-modes button{display:flex;gap:10px;align-items:center;padding:14px;border:2px solid var(--line);border-radius:16px;background:#fff;color:var(--ink);font:800 15px Manrope,"DM Sans",sans-serif;text-align:left;cursor:pointer;margin:0;width:100%;box-shadow:none}
+.ia-modes button span{font-size:24px}.ia-modes button.on{border-color:#1559eb;background:#eaf1ff}
+.ia-box{margin-top:16px}
+.ia-ctx{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.ia-ctx label{font-weight:800;font-size:14px}.ia-ctx input,.ia-ctx select{display:block;width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;box-sizing:border-box}
+.ia-chat{display:flex;flex-direction:column;gap:10px;min-height:120px;max-height:60vh;overflow-y:auto;margin:14px 0;padding:6px 2px}
+.ia-m{max-width:88%;padding:12px 14px;border-radius:16px;line-height:1.55;font-size:15.5px;overflow-wrap:anywhere}
+.ia-m.u{align-self:flex-end;background:#1559eb;color:#fff;border-bottom-right-radius:4px}
+.ia-m.a{align-self:flex-start;background:#f3f7ff;color:#102149;border:1px solid #dbe6fb;border-bottom-left-radius:4px}
+.ia-m.a h3,.ia-m.a h4{margin:8px 0 4px;font:800 16px Manrope,sans-serif}.ia-m.a ul,.ia-m.a ol{margin:4px 0;padding-left:22px}.ia-m.a p{margin:6px 0}
+.ia-m.wait{opacity:.75;font-style:italic}
+.ia-send{display:flex;gap:10px;align-items:flex-end}
+.ia-send textarea{flex:1;min-height:56px;max-height:200px;padding:12px;border:1px solid var(--line);border-radius:14px;font:inherit;resize:vertical}
+.ia-send button{flex:none}
+.ia-tips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ia-tips button{padding:8px 12px;border:1px solid var(--line);border-radius:99px;background:#fff;color:#1559eb;font:700 13px "DM Sans",sans-serif;cursor:pointer;margin:0;width:auto;box-shadow:none}
+.ia-note{margin-top:10px;font-size:13px;color:var(--mut)}
+.ia-off{padding:16px;border-radius:14px;background:#fff7ec;border:1px solid #ffd7b0;color:#7a3c00;font-weight:700}
+@media(max-width:760px){.ia-ctx{grid-template-columns:1fr}.ia-m{max-width:96%}}
+</style><link rel="stylesheet" href="ke-theme.css"></head><body><main>
+<section class="d-hero"><div><p class="eyebrow">Assistant IA</p><h1 id="titre">Assistant pédagogique</h1><p id="message">Chargement…</p></div></section>
+<div class="ia-modes" id="modes"></div>
+<section class="card d-card ia-box">
+  <div class="ia-ctx"><label>Classe<select id="classe"><option value="">—</option></select></label><label>Matière<input id="matiere" maxlength="60" placeholder="Ex. Mathématiques"></label><label id="eleveBox">Élève<input id="eleve" maxlength="40" placeholder="Prénom (facultatif)"></label></div>
+  <div class="ia-chat" id="chat" aria-live="polite"></div>
+  <div id="off" class="ia-off" hidden>🤖 L’assistant IA sera bientôt disponible. L’équipe KONE.EDUC finalise son activation.</div>
+  <form class="ia-send" id="form"><textarea id="q" maxlength="3000" required placeholder="Écrivez votre question…"></textarea><button class="d-btn orange" id="send">Envoyer</button></form>
+  <div class="ia-tips" id="tips"></div>
+  <p class="ia-note" id="note"></p>
+</section>
+</main>
+<script src="quiz.js"></script><script>
+const db = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
+const esc = KE_QUIZ.esc;
+const MODES = {
+  devoirs: ['🧒', 'Aide aux devoirs', 'L’assistant guide votre enfant pas à pas, sans donner la réponse.', ['Je ne comprends pas comment résoudre 3x + 5 = 20', 'Aide-moi à faire le plan de ma rédaction', 'Comment accorder le participe passé avec avoir ?']],
+  seance: ['📝', 'Préparer une séance', 'Un plan de séance minuté, avec exemples, exercices et corrigés.', ['Séance d’1 h sur le théorème de Pythagore en 4e', 'Séance de révision BEPC : équations et systèmes', 'Séance de lecture pour un élève de CM1 en difficulté']],
+  exercices: ['🧮', 'Créer des exercices', 'Des exercices progressifs avec leur corrigé détaillé.', ['5 exercices sur les fractions, niveau 6e', '3 problèmes de proportionnalité avec des prix en FCFA', '10 questions de conjugaison au passé simple']],
+  compte_rendu: ['🗒️', 'Rédiger un compte rendu', 'Transformez vos notes en compte rendu clair pour les parents.', ['Notes : fractions revues, bonne participation, erreurs sur les dénominateurs, à refaire ex. 4 et 5']]
+};
+let role = '', mode = 'devoirs', hist = {};
+classe.innerHTML = '<option value="">—</option>' + KE_QUIZ.CLASSES.map(c => '<option>' + c[1] + '</option>').join('') + '<option>Université</option>';
+// Mise en forme légère : titres, listes, gras, formules (KaTeX)
+function md(t) {
+  const L = esc(t).split('\n'), out = []; let liste = null;
+  const fin = () => { if (liste) { out.push('</' + liste + '>'); liste = null; } };
+  L.forEach(l => {
+    let m;
+    if ((m = l.match(/^#{1,4}\s+(.*)/))) { fin(); out.push('<h4>' + m[1] + '</h4>'); }
+    else if ((m = l.match(/^\s*[-*•]\s+(.*)/))) { if (liste !== 'ul') { fin(); out.push('<ul>'); liste = 'ul'; } out.push('<li>' + m[1] + '</li>'); }
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (liste !== 'ol') { fin(); out.push('<ol>'); liste = 'ol'; } out.push('<li>' + m[1] + '</li>'); }
+    else if (!l.trim()) { fin(); }
+    else { fin(); out.push('<p>' + l + '</p>'); }
+  });
+  fin();
+  return out.join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+}
+function bulle(r, t, cls) { const d = document.createElement('div'); d.className = 'ia-m ' + r + (cls ? ' ' + cls : ''); d.innerHTML = r === 'a' ? md(t) : esc(t).replace(/\n/g, '<br>'); chat.appendChild(d); KE_QUIZ.maths(d); chat.scrollTop = chat.scrollHeight; return d; }
+function choisir(m) {
+  mode = m; modes.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  chat.innerHTML = ''; (hist[m] || []).forEach(x => bulle(x.role === 'user' ? 'u' : 'a', x.content));
+  if (!(hist[m] || []).length) bulle('a', MODES[m][2] + (m === 'devoirs' ? '\n\nÉcris ton exercice ou ta question, et dis-moi ce que tu as déjà essayé.' : '\n\nDécrivez votre besoin : classe, notion, durée.'));
+  tips.innerHTML = MODES[m][3].map(t => '<button type="button">' + esc(t) + '</button>').join('');
+  eleveBox.style.display = m === 'compte_rendu' || m === 'devoirs' ? '' : 'none';
+}
+modes.onclick = e => { const b = e.target.closest('button'); if (b) choisir(b.dataset.m); };
+tips.onclick = e => { const b = e.target.closest('button'); if (b) { q.value = b.textContent; q.focus(); } };
+q.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) form.requestSubmit(); };
+form.onsubmit = async e => {
+  e.preventDefault();
+  const texte = q.value.trim(); if (!texte) return;
+  const h = hist[mode] = hist[mode] || [];
+  bulle('u', texte); q.value = ''; send.disabled = true;
+  const w = bulle('a', 'L’assistant réfléchit…', 'wait');
+  try {
+    const s = (await db.auth.getSession()).data.session;
+    const r = await fetch(KONE_EDUC_SUPABASE.url + '/functions/v1/assistant-ia', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: KONE_EDUC_SUPABASE.publishableKey, Authorization: 'Bearer ' + (s ? s.access_token : '') },
+      body: JSON.stringify({ mode, message: texte, classe: classe.value, matiere: matiere.value, student_name: eleve.value, history: h }) });
+    const d = await r.json().catch(() => ({}));
+    w.remove();
+    if (r.status === 503 || d.error === 'non_configure') { off.hidden = false; return; }
+    if (!r.ok) { bulle('a', '⚠️ ' + (d.error || 'Erreur, réessayez.')); return; }
+    h.push({ role: 'user', content: texte }, { role: 'assistant', content: d.answer });
+    bulle('a', d.answer);
+    if (d.restant != null) note.textContent = 'Questions restantes aujourd’hui : ' + d.restant + '. Les réponses de l’IA peuvent contenir des erreurs : vérifiez-les.';
+  } catch (x) { w.remove(); bulle('a', '⚠️ Connexion impossible. Vérifiez votre réseau et réessayez.'); }
+  finally { send.disabled = false; }
+};
+(async () => {
+  const me = (await db.auth.getUser()).data.user;
+  if (!me) { location.href = 'connexion.html?redirect=assistant.html'; return; }
+  role = ((await db.from('profiles').select('role').eq('id', me.id).single()).data || {}).role || '';
+  const liste = role === 'teacher' || role === 'admin' ? ['seance', 'exercices', 'compte_rendu', 'devoirs'] : ['devoirs'];
+  if (!['parent', 'teacher', 'admin'].includes(role)) { message.textContent = 'L’assistant est réservé aux familles et aux enseignants KONE.EDUC.'; form.hidden = true; return; }
+  titre.textContent = role === 'parent' ? 'Aide aux devoirs' : 'Assistant pédagogique';
+  message.textContent = role === 'parent' ? 'Votre enfant pose sa question : l’assistant l’aide à comprendre et à trouver lui-même la réponse. Vous retrouvez tout l’historique ici.' : 'Préparez vos séances, créez des exercices corrigés et rédigez vos comptes rendus en quelques secondes. Relisez toujours avant d’utiliser.';
+  modes.innerHTML = liste.map(m => '<button type="button" data-m="' + m + '"><span>' + MODES[m][0] + '</span>' + MODES[m][1] + '</button>').join('');
+  // Historique récent (visible par le parent ou l'enseignant)
+  const r = await db.from('ai_messages').select('mode, question, answer, created_at').eq('user_id', me.id).order('created_at', { ascending: false }).limit(20);
+  (r.data || []).reverse().forEach(x => { (hist[x.mode] = hist[x.mode] || []).push({ role: 'user', content: x.question }, { role: 'assistant', content: x.answer }); });
+  Object.keys(hist).forEach(k => { hist[k] = hist[k].slice(-12); });
+  choisir(liste[0]);
+})();
+</script>
+<script src="app.js"></script>
+</body></html>
