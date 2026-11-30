@@ -19,6 +19,7 @@ p.on('dialog',d=>d.type()==='prompt'&&d.defaultValue()?d.accept(d.defaultValue()
 const FILES={photo:{name:'photo.png',mimeType:'image/png',buffer:fs.readFileSync('assets/icons/favicon-48.png')},doc:{name:'piece.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 test')}};
 const go=async f=>{await p.goto(BASE+f,{waitUntil:'load'});await p.waitForTimeout(500)};
 const adm=id=>p.evaluate(i=>window.KE_adminGo(i),id).then(()=>p.waitForTimeout(150));
+const esp=id=>p.evaluate(i=>window.KE_espaceGo(i),id).then(()=>p.waitForTimeout(150));
 const step=(n,ok,detail='')=>{console.log((ok?'✅':'❌')+' '+n+(detail?' — '+detail:''));if(!ok)issues.push(n)};
 const tick=async sel=>{const ok=await p.evaluate(s=>{const i=document.querySelector(s);if(!i)return 'absent';const l=i.closest('label')||document.querySelector('label[for="'+i.id+'"]');(l||i).click();return i.checked},sel);if(ok!==true)throw new Error('case non cochée: '+sel+' ('+ok+')')};
 const db=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__ke_db')||'{}'));
@@ -160,15 +161,18 @@ await p.click('.seg button[data-n="12"]');await p.waitForTimeout(300);step('Tabl
 // 7 bis. Versements aux enseignants
 await go('versements.html');await p.waitForTimeout(600);
 step('Versements : page admin et cours listé',await p.locator('#adminView').isVisible()&&(await p.locator('#rate-'+reqId).count())===1);
+step('Versements : écran d’options (admin)',await p.locator('.ken-tile[data-go="aVerser"]').isVisible()&&await p.locator('.ken-tile[data-go="mesVersements"]').isHidden()&&await p.locator('#remunerations').isHidden());
+await p.click('.ken-tile[data-go="remunerations"]');await p.waitForTimeout(250);step('Versements : « Rémunérations mensuelles » ouverte seule',await p.locator('#remunerations').isVisible()&&await p.locator('#aVerser').isHidden());
 await p.fill('#rate-'+reqId,'30000');await p.click('#rates .rate-row:has(#rate-'+reqId+') button');await p.waitForTimeout(500);
 d=await db();step('Versements : rémunération enregistrée',(d.teacher_rates||[]).some(x=>x.course_request_id===reqId&&x.monthly_amount===30000));
-await p.click('#genBtn');await p.waitForTimeout(500);
+await p.click('#genBtn');await p.waitForTimeout(500);await esp('aVerser');
 d=await db();step('Versements : versement du mois généré',(d.teacher_payouts||[]).length===1&&d.teacher_payouts[0].amount===30000&&d.teacher_payouts[0].status==='due');
 {const pid=d.teacher_payouts[0].id;await p.selectOption('#met-'+pid,'wave');await p.fill('#ref-'+pid,'WV123');await p.click('#payouts .p-row button:has-text("Marquer versé")');await p.waitForTimeout(500);}
 d=await db();step('Versements : marqué comme versé',d.teacher_payouts[0].status==='paid'&&d.teacher_payouts[0].payment_method==='wave'&&d.teacher_payouts[0].payment_reference==='WV123');
 // 8. Enseignant : compte rendu + message
 await logout();await go('connexion.html?role=teacher');await p.fill('#email','yao@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await go('versements.html');await p.waitForTimeout(600);{const tv=await p.textContent('#teacherView');step('Mes gains : versement visible côté enseignant',await p.locator('#teacherView').isVisible()&&tv.includes('30')&&tv.includes('Wave')&&await p.locator('#adminView').isHidden());}
+step('Versements : options de l’enseignant (versements, numéro de réception)',await p.locator('.ken-tile[data-go="mesVersements"]').isVisible()&&await p.locator('.ken-tile[data-go="pvBox"]').isVisible()&&await p.locator('.ken-tile[data-go="aVerser"]').isHidden());
 await go('ressources.html');await p.waitForTimeout(500);step('Cloche : notification non lue visible',(await p.locator('.ke-bell span:not([hidden])').count())===1,await p.textContent('.ke-bell'));
 await p.click('.ke-bell');await p.waitForTimeout(200);step('Cloche : panneau avec la notification',(await p.textContent('.ke-panel')).includes('Nouveau cours attribué'));
 await p.click('.ke-n:has-text("Nouveau cours attribué")');await p.waitForTimeout(800);d=await db();

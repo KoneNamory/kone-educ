@@ -165,4 +165,21 @@ function render() {
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { N = +b.dataset.n; document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); render(); });
   let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 200); });
 })();
+</script><script src="espace-nav.js"></script><script>
+KE_espaceNav({ nom: 'Tableau de bord', question: 'Quel chiffre voulez-vous voir ?', apres: '#kpis2', masquer: ['#kpis1', '#kpis2'], boite: '.grid2, .grid3', groupes: [
+  ['Croissance', [
+    { id: 'gInscrits', titre: 'Nouveaux inscrits par mois', icone: '👥', nom: 'Nouveaux inscrits', texte: 'Parents et enseignants, mois par mois' },
+    { id: 'gEncaissements', titre: 'Encaissements par mois', icone: '💰', nom: 'Encaissements', texte: 'Montants encaissés (FCFA)' },
+    { id: 'gDemandes', titre: 'Demandes de cours par mois', icone: '📝', nom: 'Demandes de cours', texte: 'Nombre de demandes reçues' },
+    { id: 'gEntonnoir', titre: 'Des demandes aux cours', icone: '🔻', nom: 'Des demandes aux cours', texte: 'Combien deviennent de vrais cours' }
+  ]],
+  ['Répartition', [
+    { id: 'gMatieres', titre: 'Matières les plus demandées', icone: '📚', nom: 'Matières les plus demandées', texte: 'Le classement des matières' },
+    { id: 'gCommunes', titre: 'Communes les plus actives', icone: '📍', nom: 'Communes les plus actives', texte: 'D’où viennent les demandes' },
+    { id: 'gNiveaux', titre: 'Niveaux scolaires', icone: '🎒', nom: 'Niveaux scolaires', texte: 'Primaire, collège, lycée, supérieur' }
+  ]],
+  ['Équipe', [
+    { id: 'gEnseignants', titre: 'Enseignants les plus actifs', icone: '🏅', nom: 'Enseignants les plus actifs', texte: 'Cours, séances et comptes rendus' }
+  ]]
+] });
 </script><script src="app.js"></script></body></html>

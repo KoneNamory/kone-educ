@@ -1,6 +1,7 @@
 // Espaces KONE.EDUC (parent, enseignant…) : un écran d'accueil avec des options à toucher.
 // Chaque option ouvre une seule rubrique ; certaines options ouvrent une autre page.
 // Utilisation : KE_espaceNav({ nom, question, apres, masquer, groupes: [[titre, [option…]]] })
+// options de la page : apres / avant (où placer l'écran d'options), masquer, boite (grilles à replier)
 // option = { id, titre (h2 à retrouver si la rubrique n'a pas d'identifiant), icone, nom, texte, compte, lien }
 (function () {
   var CSS = [
@@ -64,7 +65,7 @@
     });
     var IDS = {}; LISTE.forEach(function (o, i) { IDS[o.id] = i; });
     // Conteneurs des rubriques (grilles en deux colonnes) : masqués sur l'écran d'accueil
-    LISTE.forEach(function (o) { var b = o.el.closest('.d-grid'); if (b) b.classList.add('ken-box'); });
+    LISTE.forEach(function (o) { var b = o.el.parentElement.closest(cfg.boite || '.d-grid'); if (b && main.contains(b)) b.classList.add('ken-box'); });
     (cfg.masquer || []).forEach(function (s) { document.querySelectorAll(s).forEach(function (e) { e.classList.add('ken-hide'); }); });
 
     var home = document.createElement('div'); home.id = 'kenHome';
@@ -85,23 +86,27 @@
     var bar = document.createElement('div'); bar.id = 'kenBar';
     bar.innerHTML = '<button type="button" class="ken-back">← Options</button><div class="ken-cur" id="kenCur"></div>' +
       '<button type="button" class="ken-prev" aria-label="Option précédente">‹ <span>Précédente</span></button><button type="button" class="ken-next" aria-label="Option suivante"><span>Suivante</span> ›</button>';
-    var ancre = (cfg.apres && document.querySelector(cfg.apres)) || main.querySelector('.d-hero');
-    ancre.insertAdjacentElement('afterend', home);
+    var avant = cfg.avant && document.querySelector(cfg.avant);
+    if (avant) avant.insertAdjacentElement('beforebegin', home);
+    else ((cfg.apres && document.querySelector(cfg.apres)) || main.querySelector('.d-hero')).insertAdjacentElement('afterend', home);
     home.insertAdjacentElement('afterend', bar);
     document.body.classList.add('ken-nav');
 
+    // Rubrique masquée, ou dans un bloc masqué (ex. vue administrateur ou vue enseignant)
+    function cache(o) { return o.el.hidden || !!(o.el.parentElement && o.el.parentElement.closest('[hidden]')); }
     // Une rubrique masquée par la page (ex. « Mes disponibilités » avant validation) : option masquée aussi
     function synchro() {
-      LISTE.forEach(function (o) { var t = home.querySelector('[data-go="' + o.id + '"]'); if (t) t.hidden = o.el.hidden; });
-      home.querySelectorAll('.ken-grp').forEach(function (g) { g.hidden = !g.querySelector('.ken-tile:not([hidden])'); });
+      LISTE.forEach(function (o) { var t = home.querySelector('[data-go="' + o.id + '"]'); if (t && t.hidden !== cache(o)) t.hidden = cache(o); });
+      home.querySelectorAll('.ken-grp').forEach(function (g) { var v = !g.querySelector('.ken-tile:not([hidden])'); if (g.hidden !== v) g.hidden = v; });
       home.querySelectorAll('[data-count]').forEach(function (s) {
         var src = document.getElementById(s.dataset.count), v = src ? src.textContent.trim() : '';
         v = /^\d+$/.test(v) && v !== '0' ? v : '';
-        s.textContent = v; s.dataset.v = v || '0';
+        if (s.textContent !== v) s.textContent = v;
+        if (s.dataset.v !== (v || '0')) s.dataset.v = v || '0';
       });
     }
     var obs = new MutationObserver(synchro);
-    LISTE.forEach(function (o) { obs.observe(o.el, { attributes: true, attributeFilter: ['hidden'] }); });
+    obs.observe(main, { attributes: true, attributeFilter: ['hidden'], subtree: true });
     home.querySelectorAll('[data-count]').forEach(function (s) { var el = document.getElementById(s.dataset.count); if (el) obs.observe(el, { childList: true, characterData: true, subtree: true }); });
     synchro();
 
@@ -113,7 +118,7 @@
       });
       return Math.max(0, Math.round(h));
     }
-    function visibles() { return LISTE.filter(function (o) { return !o.el.hidden; }); }
+    function visibles() { return LISTE.filter(function (o) { return !cache(o); }); }
     function afficher(id, defiler) {
       LISTE.forEach(function (o) { o.el.classList.remove('ken-on'); });
       var i = IDS[id];
@@ -130,6 +135,8 @@
       bar.querySelector('.ken-next').disabled = j < 0 || j === vis.length - 1;
       var haut = enTete();
       document.documentElement.style.setProperty('--ken-top', haut + 'px');
+      // Les graphiques se redessinent à la bonne largeur
+      setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30);
       if (defiler) {
         var monter = function () { window.scrollTo({ top: Math.max(0, o.el.getBoundingClientRect().top + window.scrollY - haut - bar.offsetHeight - 22), behavior: 'instant' }); };
         monter(); setTimeout(monter, 60);
