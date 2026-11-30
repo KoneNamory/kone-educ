@@ -139,7 +139,9 @@ await p.click('#genBtn',{force:true}).catch(()=>{});await p.waitForTimeout(300);
 // 6. Parent : paiement
 await logout();await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 d=await db();await go('facture.html?id='+d.invoices[0].id);await p.waitForTimeout(400);step('Facture imprimable pour le parent',(await p.textContent('#sheet')).includes('KE-')&&(await p.textContent('#sheet')).includes('Facture')&&(await p.textContent('#sheet')).replace(/\s/g,'').includes('40000FCFA'));
-await go('paiements.html');await p.selectOption('select[name=method]','moov_money');await p.fill('input[name=reference]','T_ABC123');await p.click('#list form .btn');await p.waitForTimeout(500);
+await go('paiements.html');await p.waitForTimeout(400);step('Paiements : option « À payer » avec 1 facture',(await p.locator('.ken-tile[data-go="apayer"] .ken-badge').textContent())==='1'&&await p.locator('#box').isHidden());
+await p.click('.ken-tile[data-go="apayer"]');await p.waitForTimeout(250);step('Paiements : « À payer » n’affiche que les factures à régler',await p.locator('#box').isVisible()&&(await p.locator('#list [data-ken-st="apayer"]:visible').count())===1);
+await p.selectOption('select[name=method]','moov_money');await p.fill('input[name=reference]','T_ABC123');await p.click('#list form .btn');await p.waitForTimeout(500);
 d=await db();step('Déclaration du paiement par le parent (Moov Money)',d.invoices[0].status==='pending'&&d.invoices[0].payment_method==='moov_money'&&d.invoices[0].payment_reference==='T_ABC123');
 // 7. Admin confirme
 await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
@@ -284,13 +286,13 @@ step('Commande : total avec livraison',(await p.textContent('#ckSum')).includes(
 await p.click('#ckBtn');await p.waitForTimeout(1000);d=await db();const ord=(d.orders||[])[0]||{};
 step('Commande envoyée : prix et frais calculés, stock décrémenté',ord.total===7500&&ord.delivery_fee===1000&&ord.status==='new'&&d.products.find(x=>x.name.startsWith('Annales')).stock===0&&(await p.textContent('#dlgBody')).includes(ord.ref));
 step('Commande : panier vidé et lien WhatsApp vers le vendeur',(await p.locator('#bar').isHidden())&&(await p.locator('#dlgBody a[href*="wa.me/2250701010101"]').count())===1);
-await go('mes-commandes.html');await p.waitForTimeout(900);step('Mes commandes : commande suivie avec ses étapes',(await p.textContent('#list')).includes('Librairie Awa')&&(await p.locator('.c-steps .on').count())===1);
+await go('mes-commandes.html#toutes');await p.waitForTimeout(900);step('Mes commandes : commande suivie avec ses étapes',(await p.textContent('#list')).includes('Librairie Awa')&&(await p.locator('.c-steps .on').count())===1);
 await loginAs('seller','awa@test.ci');await go('espace-vendeur.html');await p.waitForTimeout(1200);
 step('Vendeur : nouvelle commande à traiter',(await p.locator('.v-order.new').count())===1&&(await p.textContent('.v-order')).includes('Rue 12'));
 await p.click('.v-order button:has-text("Accepter")');await p.waitForTimeout(900);
 await p.click('.v-chips button:has-text("En cours")');await p.waitForTimeout(200);await p.click('.v-order button:has-text("Partie en livraison")');await p.waitForTimeout(800);
 d=await db();step('Vendeur : commande acceptée puis en livraison',d.orders[0].status==='delivering');
-await loginAs('parent','mariam@test.ci');await go('mes-commandes.html');await p.waitForTimeout(900);
+await loginAs('parent','mariam@test.ci');await go('mes-commandes.html#toutes');await p.waitForTimeout(900);
 await p.click('button:has-text("J’ai reçu ma commande")');await p.waitForTimeout(900);
 await p.click('#st'+ord.id+' button[aria-label="5 sur 5"]');await p.fill('#rv'+ord.id,'Livraison rapide !');await p.click('button:has-text("Envoyer mon avis")');await p.waitForTimeout(900);
 d=await db();step('Parent : réception confirmée et avis 5 étoiles',d.orders[0].status==='delivered'&&d.orders[0].payment_status==='paid'&&d.orders[0].rating===5);
@@ -298,7 +300,7 @@ await go('boutique.html?shop='+d.shops[0].id);await p.waitForTimeout(900);step('
 await card('Cahier').locator('.bq-add').click();await p.click('#bar');await p.waitForTimeout(300);await p.click('#dlgBody button:has-text("Commander chez")');await p.waitForTimeout(400);
 await tick('#dlgBody input[name=mode][value=pickup]');await tick('#dlgBody input[name=pay][value=momo]');await p.click('#ckBtn');await p.waitForTimeout(1000);
 step('Commande mobile money : numéros Wave affichés',(await p.textContent('#momoBox')).includes('0701010101'));
-await go('mes-commandes.html');await p.waitForTimeout(900);const o2=(await db()).orders[1];await p.fill('#ref'+o2.id,'WAVE-998877');await p.click('#m'+o2.id+' button');await p.waitForTimeout(800);
+await go('mes-commandes.html#toutes');await p.waitForTimeout(900);const o2=(await db()).orders[1];await p.fill('#ref'+o2.id,'WAVE-998877');await p.click('#m'+o2.id+' button');await p.waitForTimeout(800);
 await loginAs('seller','awa@test.ci');await go('espace-vendeur.html');await p.waitForTimeout(1200);
 step('Vendeur : paiement signalé visible',(await p.textContent('.v-order.new')).includes('WAVE-998877'));
 await p.click('.v-order.new button:has-text("Refuser")');await p.waitForTimeout(900);d=await db();
@@ -334,7 +336,7 @@ await go('candidature-enseignant.html');step('Candidature : taux des frais de se
 step('Pied de page : lien vers le règlement intérieur',(await p.locator('footer a[href="reglement-interieur.html"]').count())===1);
 // 9 septies. Ordre et traçabilité : règlement vendeur, litige, signalement, cohérence, relevé
 d=await db();step('Vendeur : acceptation du règlement enregistrée à l’ouverture',!!d.shops[0].terms_accepted_at);
-await loginAs('parent','mariam@test.ci');await go('mes-commandes.html');await p.waitForTimeout(900);
+await loginAs('parent','mariam@test.ci');await go('mes-commandes.html#toutes');await p.waitForTimeout(900);
 const firstOrd=(await db()).orders[0];
 await p.locator('.c-order').filter({hasText:firstOrd.ref}).locator('button:has-text("Signaler un problème")').click();await p.waitForTimeout(900);
 d=await db();step('Client : problème signalé sur une commande livrée',(d.order_disputes||[]).length===1&&(await p.textContent('#list')).includes('Problème signalé'));
@@ -374,11 +376,11 @@ await p.click('.pc-card:has-text("INPHB – ITA") a');await p.waitForTimeout(600
 // 9 nonies. Reçus numérotés, paiements 4 opérateurs, À propos sans fondateurs
 await logout();await go('a-propos.html');step('À propos : mission élargie, fondateurs retirés du site',(await p.textContent('main')).includes('prépare aux examens et aux concours')&&!(await p.textContent('main')).includes('Namory')&&!(await p.content()).includes('fondateurs/kone'));
 await go('index.html');step('Google : fondateurs toujours dans les données structurées',(await p.locator('script[type="application/ld+json"]').first().textContent()).includes('Kone Namory'));
-await loginAs('parent','mariam@test.ci');await go('paiements.html');await p.waitForTimeout(1200);
+await loginAs('parent','mariam@test.ci');await go('paiements.html#mesRecus');await p.waitForTimeout(1200);
 step('Parent : « Mes reçus » avec le reçu de la mensualité confirmée',(await p.textContent('#mesRecus')).includes('R-2026-')&&(await p.textContent('#mesRecus')).includes('Mensualité'));
 await p.locator('#mesRecus a.rc-item').filter({hasText:'Mensualité'}).first().click();await p.waitForTimeout(1000);
 step('Reçu imprimable : numéro, montant en lettres, moyen de paiement',(await p.textContent('#out')).includes('Reçu de paiement')&&(await p.textContent('#out')).includes('francs CFA')&&(await p.locator('button:has-text("Imprimer")').count())===1);
-await go('mes-commandes.html');await p.waitForTimeout(1200);step('Acheteur : reçus des commandes payées',(await p.textContent('#mesRecus')).includes('Commande'));
+await go('mes-commandes.html#toutes');await p.waitForTimeout(1200);step('Acheteur : reçus des commandes payées',(await p.textContent('#mesRecus')).includes('Commande'));
 await loginAs('seller','awa@test.ci');await go('espace-vendeur.html');await p.waitForTimeout(1000);await p.click('.v-tabs button:has-text("Statistiques")');await p.waitForTimeout(800);
 step('Vendeur : reçus de ses ventes',(await p.textContent('#mesRecus')).includes('Reçus de mes ventes')&&(await p.textContent('#mesRecus')).includes('R-2026-'));
 await loginAs('admin','admin@kone.ci');await go('espace-admin.html#receipts');await p.waitForTimeout(1500);
