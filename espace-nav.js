@@ -2,12 +2,14 @@
 // Chaque option ouvre une seule rubrique ; certaines options ouvrent une autre page.
 // Utilisation : KE_espaceNav({ nom, question, apres, masquer, groupes: [[titre, [option…]]] })
 // options de la page : apres / avant (où placer l'écran d'options), masquer, boite (grilles à replier)
-// option = { id, titre (h2 à retrouver si la rubrique n'a pas d'identifiant), icone, nom, texte, compte, lien }
+// option = { id, cible (rubrique à ouvrir si différente de id), filtre ([états] à garder dans la liste, via data-ken-st), vide, titre (h2 à retrouver si la rubrique n'a pas d'identifiant), icone, nom, texte, compte, lien }
 (function () {
   var CSS = [
     'body.ken-nav .ken-panel{display:none}',
     'body.ken-nav .ken-panel.ken-on{display:block;animation:kenIn .25s ease;scroll-margin-top:calc(var(--ken-top,0px) + 86px)}',
     'body.ken-nav .ken-panel.ken-on[hidden]{display:none}',
+    '.ken-out{display:none!important}',
+    '.ken-vide{margin:6px 0 14px;padding:18px;border-radius:14px;background:#f3f7ff;color:#5a6a8a;font-weight:700;text-align:center}',
     '@keyframes kenIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
     'body.ken-nav:not(.ken-mode) .ken-box{display:none}',
     'body.ken-mode .ken-box{display:block}',
@@ -46,13 +48,35 @@
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
+    // Filtre d'une liste : n'affiche que les éléments dont data-ken-st contient l'un des états de l'option
+    var actif = null, filtrage = false;
+    function filtrer(el) {
+      if (filtrage) return; filtrage = true;
+      var f = actif && actif.el === el ? actif.filtre : null, n = 0;
+      el.querySelectorAll('[data-ken-st]').forEach(function (it) {
+        var ok = !f || it.getAttribute('data-ken-st').split(' ').some(function (x) { return f.indexOf(x) >= 0; });
+        if (it.classList.contains('ken-out') === ok) it.classList.toggle('ken-out', !ok);
+        if (ok) n++;
+      });
+      var v = el.querySelector(':scope > .ken-vide');
+      if (f && !n && el.querySelector('[data-ken-st]')) {
+        if (!v) { v = document.createElement('p'); v.className = 'ken-vide'; el.insertBefore(v, el.firstChild); }
+        if (v.textContent !== (actif.vide || 'Rien à afficher ici pour le moment.')) v.textContent = actif.vide || 'Rien à afficher ici pour le moment.';
+      } else if (v) v.remove();
+      filtrage = false;
+    }
+    var filtres = [];
+    function obsFiltre(el) {
+      if (filtres.indexOf(el) >= 0) return; filtres.push(el);
+      new MutationObserver(function () { if (actif && actif.el === el) filtrer(el); }).observe(el, { childList: true, subtree: true });
+    }
     // Retrouver chaque rubrique (par identifiant, sinon par son titre)
     var sections = main.querySelectorAll('section.card');
     var LISTE = [];
     cfg.groupes.forEach(function (g) {
       g[1].forEach(function (o) {
         if (o.lien) return;
-        var el = o.id && document.getElementById(o.id);
+        var el = document.getElementById(o.cible || o.id);
         if (!el && o.titre) {
           for (var i = 0; i < sections.length; i++) {
             var h = sections[i].querySelector('h2');
@@ -60,7 +84,7 @@
           }
           if (el && !el.id) el.id = o.id;
         }
-        if (el) { el.classList.add('ken-panel'); o.el = el; LISTE.push(o); }
+        if (el) { el.classList.add('ken-panel'); o.el = el; LISTE.push(o); if (o.filtre) obsFiltre(el); }
       });
     });
     var IDS = {}; LISTE.forEach(function (o, i) { IDS[o.id] = i; });
@@ -121,6 +145,7 @@
     function visibles() { return LISTE.filter(function (o) { return !cache(o); }); }
     function afficher(id, defiler) {
       LISTE.forEach(function (o) { o.el.classList.remove('ken-on'); });
+      actif = null;
       var i = IDS[id];
       if (i === undefined) {
         document.body.classList.remove('ken-mode');
@@ -129,6 +154,7 @@
       }
       var o = LISTE[i], vis = visibles(), j = vis.indexOf(o);
       o.el.classList.add('ken-on');
+      actif = o; filtrer(o.el);
       document.body.classList.add('ken-mode');
       document.getElementById('kenCur').innerHTML = '<small>' + esc(cfg.nom || 'Mon espace') + (j >= 0 ? ' · ' + (j + 1) + ' / ' + vis.length : '') + '</small>' + o.icone + ' ' + esc(o.nom);
       bar.querySelector('.ken-prev').disabled = j <= 0;

@@ -14,9 +14,9 @@
 @media(max-width:760px){.p-methods{grid-template-columns:1fr}.p-pay form{grid-template-columns:1fr}}
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Manrope:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="dash.css"><link rel="stylesheet" href="ke-theme.css"></head><body><main>
 <section class="d-hero"><div><p class="eyebrow">Espace parent</p><h1>Mes paiements</h1><p id="message">Chargement de vos factures…</p></div><div class="d-hero-cta"><a class="d-btn light" href="espace-parent.html">← Mon espace</a></div></section>
-<div class="d-kpis" id="kpis"></div>
+<div class="d-kpis" id="kpis"></div><span id="nApayer" hidden></span><span id="nVerif" hidden></span>
 <section class="card d-card" id="box" hidden><div class="d-head"><h2>Mes factures</h2><span class="d-count" id="count">0</span></div><div id="list"></div></section>
-<section class="card d-card" style="margin-top:18px" id="mesRecus"></section><section class="card d-card d-help" style="margin-top:18px"><h2>Une question sur une facture ?</h2><p>Notre équipe vous répond du lundi au samedi.</p><a class="d-btn orange sm" href="https://wa.me/2250161701361">💬 Écrire sur WhatsApp</a></section>
+<section class="card d-card" style="margin-top:18px" id="mesRecus"></section><section class="card d-card d-help" id="aide" style="margin-top:18px"><h2>Une question sur une facture ?</h2><p>Notre équipe vous répond du lundi au samedi.</p><a class="d-btn orange sm" href="https://wa.me/2250161701361">💬 Écrire sur WhatsApp</a></section>
 </main>
 <script>
 const db = supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey), pay = window.KONE_EDUC_PAYMENT || {};
@@ -56,10 +56,11 @@ async function load() {
     const info = i.status === 'unpaid' ? payBox(i)
       : i.status === 'pending' ? '<p class="d-sub">Déclaré via ' + safe(methodLabel[i.payment_method] || i.payment_method) + ' · réf. ' + safe(i.payment_reference) + '. Nous confirmons votre paiement très vite.</p>'
       : '<p class="d-sub">Payée le ' + new Date(i.paid_at).toLocaleDateString('fr-FR') + (i.payment_method ? ' via ' + safe(methodLabel[i.payment_method]) : '') + '. Merci !</p>';
-    return '<div class="d-item row"><span class="d-av">🧾</span><div class="d-item-main"><div class="d-item-top"><div><span class="p-no">' + invNo(i) + '</span><br><b>' + course + '</b><p class="d-sub">Mois de ' + monthFr(i.month) + (i.due_date && i.status !== 'paid' ? ' · échéance le ' + dayFr(i.due_date) : '') + '</p></div><div style="text-align:right"><div class="p-amount">' + fcfa(i.amount) + '</div>' + pill + '</div></div>'
+    return '<div class="d-item row" data-ken-st="' + (i.status === 'paid' ? 'payee' : i.status === 'pending' ? 'verif' : 'apayer') + '"><span class="d-av">🧾</span><div class="d-item-main"><div class="d-item-top"><div><span class="p-no">' + invNo(i) + '</span><br><b>' + course + '</b><p class="d-sub">Mois de ' + monthFr(i.month) + (i.due_date && i.status !== 'paid' ? ' · échéance le ' + dayFr(i.due_date) : '') + '</p></div><div style="text-align:right"><div class="p-amount">' + fcfa(i.amount) + '</div>' + pill + '</div></div>'
       + info + '<div class="d-actions"><a class="d-link" href="facture.html?id=' + i.id + '">🧾 ' + (i.status === 'paid' ? 'Voir le reçu' : 'Voir la facture') + '</a></div></div></div>';
   }).join('') || '<div class="d-empty"><span class="big">🧾</span><p>Aucune facture pour le moment. Elles apparaîtront ici chaque mois.</p></div>';
   if (window.KE_showPayButtons) KE_showPayButtons(list);
+  nApayer.textContent = r.data.filter(i => i.status === 'unpaid').length; nVerif.textContent = r.data.filter(i => i.status === 'pending').length;
 }
 
 list.addEventListener('submit', async e => {
@@ -71,4 +72,18 @@ list.addEventListener('submit', async e => {
 });
 load();
 afficherRecus(document.getElementById('mesRecus'), { titre: '🧾 Mes reçus', kinds: ['mensualite', 'commande'] });
+</script><script src="espace-nav.js"></script><script>
+KE_espaceNav({ nom: 'Mes paiements', question: 'Que voulez-vous faire ?', apres: '#kpis', masquer: ['#kpis'], groupes: [
+  ['Mes factures', [
+    { id: 'apayer', cible: 'box', filtre: ['apayer'], icone: '💳', nom: 'À payer', texte: 'Régler une facture maintenant', compte: 'nApayer', vide: 'Aucune facture à payer pour le moment. 👍' },
+    { id: 'verif', cible: 'box', filtre: ['verif'], icone: '🔎', nom: 'En vérification', texte: 'Paiements déclarés, en cours de contrôle', compte: 'nVerif', info: true, vide: 'Aucun paiement en vérification.' },
+    { id: 'payees', cible: 'box', filtre: ['payee'], icone: '✅', nom: 'Factures payées', texte: 'Historique et reçus', vide: 'Aucune facture payée pour le moment.' },
+    { id: 'factures', cible: 'box', icone: '🧾', nom: 'Toutes mes factures', texte: 'Tout l’historique, mois par mois', compte: 'count', info: true }
+  ]],
+  ['Reçus et aide', [
+    { id: 'mesRecus', icone: '📄', nom: 'Mes reçus', texte: 'Reçus numérotés à télécharger' },
+    { id: 'aide', icone: '💬', nom: 'Une question ?', texte: 'Écrire à l’équipe KONE.EDUC' },
+    { lien: 'espace-parent.html', icone: '🏠', nom: 'Mon espace parent', texte: 'Retour au tableau de bord' }
+  ]]
+] });
 </script><script src="app.js"></script></body></html>
