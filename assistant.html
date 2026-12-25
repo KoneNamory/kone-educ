@@ -82,7 +82,7 @@ form.onsubmit = async e => {
       body: JSON.stringify({ mode, message: texte, classe: classe.value, matiere: matiere.value, student_name: eleve.value, history: h }) });
     const d = await r.json().catch(() => ({}));
     w.remove();
-    if (r.status === 503 || d.error === 'non_configure') { off.hidden = false; return; }
+    if (r.status === 404 || r.status === 503 || d.error === 'non_configure') { off.hidden = false; return; }
     if (!r.ok) { bulle('a', '⚠️ ' + (d.error || 'Erreur, réessayez.')); return; }
     h.push({ role: 'user', content: texte }, { role: 'assistant', content: d.answer });
     bulle('a', d.answer);

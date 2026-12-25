@@ -2483,14 +2483,19 @@ grant execute on function public.integrity_check() to authenticated;
 
 -- Contrôle nocturne : l'équipe est prévenue s'il y a des anomalies
 create or replace function public.nightly_integrity() returns integer
-language plpgsql security definer set search_path = public as $$
-declare v_n integer; v_txt text;
+language plpgsql security definer set search_path = public, private as $$
+declare v_n integer; v_txt text; v_h text; v_last text;
 begin
-  select count(*), string_agg(domaine || ' ' || reference || ' : ' || probleme, ' · ') into v_n, v_txt from (select * from public.integrity_check() limit 50) x;
-  if v_n > 0 then
+  select count(*), string_agg(domaine || ' ' || reference || ' : ' || probleme, ' · ' order by domaine, reference, probleme) into v_n, v_txt from (select * from public.integrity_check() limit 50) x;
+  if v_n = 0 then delete from private.settings where key = 'integrity_last'; return 0; end if;
+  v_h := md5(v_txt);
+  select value into v_last from private.settings where key = 'integrity_last';
+  -- Une alerte identique n'est renvoyée qu'une fois par semaine
+  if v_last is null or split_part(v_last, '|', 1) <> v_h or split_part(v_last, '|', 2)::date <= current_date - 7 then
     insert into public.notifications (recipient_id, title, body, link)
     select a.id, 'Contrôle de cohérence : ' || v_n || ' point(s) à vérifier', left(v_txt, 900), 'espace-admin.html#shoplog'
     from public.profiles a where a.role = 'admin';
+    insert into private.settings values ('integrity_last', v_h || '|' || current_date) on conflict (key) do update set value = excluded.value;
   end if;
   return v_n;
 end;
@@ -3716,7 +3721,9 @@ language sql stable security definer set search_path = public as $$
     'note', (select round(avg(rating)::numeric, 1) from public.reviews),
     'admis', (select count(*) from public.exam_results where status = 'verified' and result = 'admis'),
     'enseignants', (select count(*) from public.teacher_profiles where approved),
-    'bilans', (select count(*) from public.level_tests where kind = 'bilan'));
+    'bilans', (select count(*) from public.level_tests where kind = 'bilan'),
+    'annales', (select count(*) from public.annales),
+    'relais', (select count(*) from public.relay_points where active));
 $$;
 grant execute on function public.public_site_stats() to anon, authenticated;
 
