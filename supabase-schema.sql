@@ -494,15 +494,17 @@ create policy "Admins read teacher files" on storage.objects for select to authe
 
 -- Profils publics : uniquement les enseignants validés, avec des informations non sensibles
 -- (prénom et initiale du nom, matière, diplôme, niveaux, zone, présentation, photo, note moyenne)
-create or replace function public.public_teachers()
+-- « verified » : pièce d'identité et diplôme présents au dossier
+drop function if exists public.public_teachers();
+create function public.public_teachers()
 returns table (id uuid, display_name text, subject text, degree text, experience text, levels text,
-               location text, bio text, photo_url text, rating numeric, reviews_count bigint)
+               location text, bio text, photo_url text, rating numeric, reviews_count bigint, verified boolean)
 language sql stable security definer set search_path = public as $$
   select tp.id,
          split_part(n.nm, ' ', 1) ||
            case when position(' ' in n.nm) > 0 then ' ' || upper(left(split_part(n.nm, ' ', 2), 1)) || '.' else '' end,
          tp.subject, tp.degree, tp.experience, tp.levels, tp.location, tp.bio, tp.photo_url,
-         round(avg(r.rating)::numeric, 1), count(r.id)
+         round(avg(r.rating)::numeric, 1), count(r.id), (tp.id_doc_path is not null and tp.diploma_path is not null)
   from public.teacher_profiles tp
   join public.profiles p on p.id = tp.id
   cross join lateral (select regexp_replace(trim(p.full_name), '\s+', ' ', 'g') as nm) n
@@ -1295,6 +1297,7 @@ on conflict (id) do update set public = false, file_size_limit = excluded.file_s
 drop policy if exists "Admins manage document files" on storage.objects;
 create policy "Admins manage document files" on storage.objects for all to authenticated
   using (bucket_id = 'documents' and public.is_admin()) with check (bucket_id = 'documents' and public.is_admin());
+drop policy if exists "Authenticated users read documents" on storage.objects; -- ancienne règle trop large
 drop policy if exists "Users read intended document files" on storage.objects;
 create policy "Users read intended document files" on storage.objects for select to authenticated
   using (bucket_id = 'documents' and exists (select 1 from public.documents d where d.storage_path = name));
@@ -1635,7 +1638,10 @@ alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 
-grant select on public.shops, public.products to anon, authenticated;
+grant select on public.products to anon, authenticated;
+-- La table des boutiques contient la pièce d'identité et les numéros du vendeur : le public passe par public_shops()
+grant select on public.shops to authenticated;
+revoke select on public.shops from anon;
 grant insert, update on public.shops to authenticated;
 grant insert, update, delete on public.products to authenticated;
 grant select on public.orders, public.order_items to authenticated;
@@ -1647,8 +1653,13 @@ $$;
 grant execute on function public.my_shop_id() to authenticated;
 
 drop policy if exists "Shops visible" on public.shops;
-create policy "Shops visible" on public.shops for select to anon, authenticated
-  using (status = 'approved' or owner_id = auth.uid() or public.is_admin());
+create policy "Shops visible" on public.shops for select to authenticated
+  using (owner_id = auth.uid() or public.is_admin());
+create or replace function public.shop_is_approved(p_shop bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops where id = p_shop and status = 'approved');
+$$;
+grant execute on function public.shop_is_approved(bigint) to anon, authenticated;
 drop policy if exists "Sellers create own shop" on public.shops;
 create policy "Sellers create own shop" on public.shops for insert to authenticated
   with check (owner_id = auth.uid() and status = 'pending'
@@ -1676,7 +1687,7 @@ create trigger protect_shop before update on public.shops for each row execute f
 
 drop policy if exists "Products visible" on public.products;
 create policy "Products visible" on public.products for select to anon, authenticated
-  using ((active and exists (select 1 from public.shops s where s.id = shop_id and s.status = 'approved'))
+  using ((active and public.shop_is_approved(shop_id))
          or shop_id = public.my_shop_id() or public.is_admin());
 drop policy if exists "Sellers manage own products" on public.products;
 create policy "Sellers manage own products" on public.products for all to authenticated
@@ -2907,7 +2918,9 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('exam', exam, 'admis', a, 'total', t, 'annee', y) order by t desc), '[]'::jsonb) into v_exams
   from (select exam, count(*) filter (where result = 'admis') a, count(*) t, max(year) y
         from public.exam_results where teacher_id = p_id and status = 'verified' group by exam) e;
-  v_b := v_b || jsonb_build_array(jsonb_build_object('ic','✅','t','Profil vérifié','d','Diplôme et identité contrôlés par KONE.EDUC'));
+  if exists (select 1 from public.teacher_profiles where id = p_id and id_doc_path is not null and diploma_path is not null) then
+    v_b := v_b || jsonb_build_array(jsonb_build_object('ic','✅','t','Profil vérifié','d','Diplôme et identité contrôlés par KONE.EDUC'));
+  end if;
   if v_reviews >= 3 and v_rating >= 4.5 then v_b := v_b || jsonb_build_array(jsonb_build_object('ic','⭐','t','Très bien noté','d', v_rating || '/5 sur ' || v_reviews || ' avis')); end if;
   if v_sessions >= 100 then v_b := v_b || jsonb_build_array(jsonb_build_object('ic','🏆','t','100 séances','d','Plus de 100 séances suivies'));
   elsif v_sessions >= 20 then v_b := v_b || jsonb_build_array(jsonb_build_object('ic','📝','t','Suivi régulier','d', v_sessions || ' comptes rendus de séance')); end if;
@@ -3719,7 +3732,7 @@ language sql stable security definer set search_path = public as $$
   join public.profiles pp on pp.id = r.parent_id
   join public.profiles tp on tp.id = r.teacher_id
   join public.course_requests cr on cr.id = r.course_request_id
-  where r.rating >= 4 and nullif(trim(coalesce(r.comment, '')), '') is not null
+  where r.is_public and r.rating >= 4 and nullif(trim(coalesce(r.comment, '')), '') is not null
   order by r.created_at desc limit least(greatest(coalesce(p_limit, 6), 1), 12);
 $$;
 grant execute on function public.public_recent_reviews(integer) to anon, authenticated;
@@ -3808,6 +3821,29 @@ drop policy if exists "Anyone reads active relay points" on public.relay_points;
 drop policy if exists "Admins manage relay points" on public.relay_points;
 create policy "Anyone reads active relay points" on public.relay_points for select to anon, authenticated using (active or public.is_admin());
 create policy "Admins manage relay points" on public.relay_points for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ============================================================
+-- Un enseignant déjà validé qui change son dossier : l'administration est prévenue
+-- ============================================================
+create or replace function public.watch_approved_teacher() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_name text; v_what text;
+begin
+  if not old.approved or not new.approved or auth.uid() is null or public.is_admin() then return new; end if;
+  v_what := concat_ws(', ',
+    case when new.degree is distinct from old.degree then 'diplôme déclaré' end,
+    case when new.subject is distinct from old.subject then 'matière' end,
+    case when new.diploma_path is distinct from old.diploma_path then 'fichier du diplôme' end,
+    case when new.id_doc_path is distinct from old.id_doc_path or new.id_doc_number is distinct from old.id_doc_number then 'pièce d’identité' end);
+  if v_what <> '' then
+    select full_name into v_name from public.profiles where id = new.id;
+    perform public.raise_alert('warning', 'dossier_modifie', 'L’enseignant validé ' || coalesce(v_name, '') || ' a modifié : ' || v_what || '. Dossier à recontrôler.', new.id, new.id::text || v_what);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_approved_teacher on public.teacher_profiles;
+create trigger watch_approved_teacher after update on public.teacher_profiles for each row execute function public.watch_approved_teacher();
 
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

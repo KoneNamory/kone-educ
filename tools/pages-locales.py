@@ -152,7 +152,7 @@ def faq_jsonld(items):
     return {'@type': 'FAQPage', 'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': re.sub('<[^>]+>', '', a)}} for q, a in items]}
 
 
-TEACHERS_JS = """<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+TEACHERS_JS = """<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script><script>
 // Enseignants validés correspondant à la page (fonction publique, sans données sensibles)
 (async function () {
   var box = document.getElementById('teachers'); if (!box) return;

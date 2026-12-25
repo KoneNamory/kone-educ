@@ -12,10 +12,13 @@ OUT.mkdir(parents=True, exist_ok=True)
 TAUX = int(os.environ.get('KONE_TAUX', '0') or 0)
 PART_ENS = 100 - TAUX
 INTERNE = TAUX > 0              # avec le taux : documents internes, rangés dans un dossier non publié
-NUMERO = '01 61 70 13 61'       # numéro officiel de dépôt des mensualités
+NUMERO = '01 61 70 13 61'       # téléphone et WhatsApp
+# Numéros officiels de dépôt des mensualités : les mêmes que dans payment-config.js
+DEPOTS = [('Wave et Orange Money', '07 98 06 73 36'), ('MTN MoMo', '05 94 51 61 53'), ('Moov Money', '01 61 70 13 61')]
+NUMEROS = ' · '.join(op + ' : <b>' + num + '</b>' for op, num in DEPOTS)
 JOUR_LIMITE = 10                # mensualité à payer au plus tard le … de chaque mois
 JOUR_VERSEMENT = 15             # versement aux enseignants au plus tard le … du mois
-VERSION = 'Version du 25 novembre 2026'
+VERSION = 'Version du 25 décembre 2026'
 
 # ------------------------------------------------------------------ Règlement intérieur (texte)
 # Chaque section : (titre, [paragraphes]) ; un paragraphe commençant par « - » devient une puce.
@@ -29,7 +32,7 @@ REGLEMENT = [
     '- <b>Parent</b> : le parent ou le tuteur légal qui demande des cours pour un élève, ou l’élève majeur qui les demande pour lui-même.',
     '- <b>Enseignant</b> : toute personne validée par KONE.EDUC pour donner des cours à domicile ou en ligne.',
     '- <b>Mensualité</b> : la somme mensuelle convenue pour les cours d’un élève, indiquée sur la fiche d’accord.',
-    '- <b>Fiche d’accord</b> : le document signé par le parent, l’enseignant et KONE.EDUC, qui précise les cours, la mensualité et le numéro de paiement.',
+    '- <b>Fiche d’accord</b> : le document signé par le parent, l’enseignant et KONE.EDUC, qui précise les cours, la mensualité et les numéros de paiement.',
   ]),
   ('Titre I – Règles applicables aux enseignants', []),
   ('Article 3 – Recrutement et vérification', [
@@ -81,8 +84,8 @@ REGLEMENT = [
   ]),
   ('Titre II – Règles applicables aux parents et familles', []),
   ('Article 11 – Paiement des mensualités', [
-    f'La mensualité est payée <b>au plus tard le {JOUR_LIMITE} de chaque mois</b>, uniquement sur le numéro officiel de KONE.EDUC : <b>{NUMERO}</b>. Le nom de l’élève et le mois concerné sont indiqués dans le message du paiement.',
-    '- Aucun paiement ne doit être remis directement à l’enseignant. KONE.EDUC ne reconnaît que les paiements reçus sur son numéro officiel.',
+    f'La mensualité est payée <b>au plus tard le {JOUR_LIMITE} de chaque mois</b>, uniquement sur les numéros officiels de KONE.EDUC : {NUMEROS}. Le nom de l’élève et le mois concerné sont indiqués dans le message du paiement.',
+    '- Aucun paiement ne doit être remis directement à l’enseignant. KONE.EDUC ne reconnaît que les paiements reçus sur ses numéros officiels.',
     '- Le paiement se fait par Wave, Orange Money, MTN MoMo ou Moov Money. Le parent conserve le SMS de confirmation et déclare le paiement depuis son espace « Paiements ».',
     '- Chaque paiement confirmé par KONE.EDUC donne lieu à un <b>reçu numéroté</b> (R-année-numéro), disponible dans l’espace du parent, imprimable et partageable.',
     '- Après deux relances restées sans réponse, les cours peuvent être suspendus jusqu’au paiement.',
@@ -182,7 +185,7 @@ p{margin:4px 0}ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
 reg_pdf = ('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Règlement intérieur KONE.EDUC</title><style>' + PDF_CSS + '</style></head><body>'
   + '<div class="head"><img src="' + LOGO + '" alt="KONE.EDUC"><div>KONE.EDUC – Cours à domicile<br>Abidjan, Côte d’Ivoire<br>WhatsApp : ' + NUMERO + '<br>www.kone-educ.com</div></div>'
   + '<h1>Règlement intérieur</h1><p class="sub">Enseignants · Parents et familles · Vendeurs · ' + VERSION + '</p>'
-  + '<div class="cle"><b>L’essentiel :</b> mensualité payée au plus tard le ' + str(JOUR_LIMITE) + ' du mois, uniquement au ' + NUMERO + ' (KONE.EDUC) · ' + (str(TAUX) + ' % de frais de service, ' + str(PART_ENS) + ' % versés à l’enseignant · ' if INTERNE else '') + 'aucun paiement direct à l’enseignant · absence prévenue 24 h à l’avance · compte rendu après chaque séance.</div>'
+  + '<div class="cle"><b>L’essentiel :</b> mensualité payée au plus tard le ' + str(JOUR_LIMITE) + ' du mois, uniquement sur les numéros officiels de KONE.EDUC (' + NUMEROS + ') · ' + (str(TAUX) + ' % de frais de service, ' + str(PART_ENS) + ' % versés à l’enseignant · ' if INTERNE else '') + 'aucun paiement direct à l’enseignant · absence prévenue 24 h à l’avance · compte rendu après chaque séance.</div>'
   + corps_reglement()
   + '<div class="sign"><div><b>Nom, prénom et qualité</b><small>(enseignant, parent, vendeur)</small></div><div><b>Date et signature</b><small>précédées de la mention « Lu et approuvé »</small></div></div>'
   + '<p class="foot">KONE.EDUC – L’excellence à domicile · ' + VERSION + '</p></body></html>')
@@ -205,11 +208,11 @@ h2{margin:7px 0 2px;padding:3px 10px;border-radius:6px;background:#eaf1ff;border
 .pay{margin:6px 0;padding:7px 12px;border:2.5px solid #fa7518;border-radius:12px;background:#fff4ea}
 .pay .num{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pay .num b{font-size:22pt;font-weight:800;color:#10294f;letter-spacing:.5px}.pay .num small{font-size:9pt;font-weight:700}
-.pay p{margin:3px 0}
+.pay p{margin:3px 0}.deps{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}.deps b{display:block;font-size:15pt;font-weight:800;color:#10294f;letter-spacing:.3px}
 .split{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:6px}.split div{padding:6px 8px;border-radius:8px;background:#fff;border:1px solid #ffcfa6}.split b{display:block;font-size:8.5pt;color:#5b6884}
 ul{margin:2px 0 2px 16px;padding:0}li{margin:1px 0}
 .eng{display:grid;grid-template-columns:1fr 1fr;gap:10px}.eng div{padding:6px 10px;border:1px solid #dbe5f5;border-radius:10px}.eng b{color:#1559eb}
-.sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:8px}.sign div{height:105px;padding:6px 8px;border:1px solid #cfdcf3;border-radius:10px;font-size:8.8pt}.sign b{display:block}
+.sign{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:8px}.sign div{height:88px;padding:6px 8px;border:1px solid #cfdcf3;border-radius:10px;font-size:8.8pt}.sign b{display:block}
 .note{margin-top:6px;font-size:8.2pt;color:#5b6884;text-align:center}
 '''
 fiche = ('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiche d’accord KONE.EDUC</title><style>' + FA_CSS + '</style></head><body>'
@@ -221,11 +224,11 @@ fiche = ('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fich
   + '<div style="margin:4px 0"><span class="chk">À domicile</span><span class="chk">En ligne</span></div>'
   + '<h2>5. Mensualité et paiement</h2>'
   + '<div class="pay">' + ligne('Mensualité convenue :', '100%').replace('<i></i>', '<i></i><span>FCFA par mois</span>')
-  + '<div class="num"><div><small>NUMÉRO OFFICIEL DE DÉPÔT DES MENSUALITÉS (KONE.EDUC)</small><br><b>' + NUMERO + '</b></div><div style="text-align:right"><span class="chk">Wave</span><span class="chk">Orange Money</span><br><span class="chk">MTN MoMo</span><span class="chk">Moov Money</span></div></div>'
-  + '<p>• Paiement <b>au plus tard le ' + str(JOUR_LIMITE) + ' de chaque mois</b>, uniquement sur ce numéro. Indiquer dans le message : <b>nom de l’élève + mois</b>.</p>'
-  + '<p>• <b>Aucun paiement ne doit être remis à l’enseignant.</b> Seuls les paiements reçus sur le numéro officiel de KONE.EDUC sont reconnus.</p>'
+  + '<div class="num"><div><small>NUMÉROS OFFICIELS DE DÉPÔT DES MENSUALITÉS (KONE.EDUC)</small></div></div><div class="deps">' + ''.join('<div><span class="chk">' + op + '</span><b>' + num + '</b></div>' for op, num in DEPOTS) + '</div>'
+  + '<p>• Paiement <b>au plus tard le ' + str(JOUR_LIMITE) + ' de chaque mois</b>, uniquement sur ces numéros. Indiquer dans le message : <b>nom de l’élève + mois</b>.</p>'
+  + '<p>• <b>Aucun paiement ne doit être remis à l’enseignant.</b> Seuls les paiements reçus sur les numéros officiels de KONE.EDUC sont reconnus.</p>'
   + ('<div class="split"><div><b>Mensualité payée par la famille</b>__________ FCFA (100 %)</div><div><b>Frais de service KONE.EDUC</b>__________ FCFA (' + str(TAUX) + ' %)</div><div><b>Versé à l’enseignant par KONE.EDUC</b>__________ FCFA (' + str(PART_ENS) + ' %)</div></div>' if INTERNE else '') + '</div>'
-  + '<h2>6. Engagements</h2><div class="eng"><div><b>La famille s’engage à :</b><ul><li>payer la mensualité avant le ' + str(JOUR_LIMITE) + ' du mois sur le numéro officiel ;</li><li>assurer la présence d’un adulte pendant les cours d’un mineur ;</li><li>prévenir 24 h à l’avance en cas d’annulation (sinon la séance est due) ;</li><li>prévenir 15 jours avant la fin du mois pour arrêter les cours.</li></ul></div>'
+  + '<h2>6. Engagements</h2><div class="eng"><div><b>La famille s’engage à :</b><ul><li>payer la mensualité avant le ' + str(JOUR_LIMITE) + ' du mois sur les numéros officiels ;</li><li>assurer la présence d’un adulte pendant les cours d’un mineur ;</li><li>prévenir 24 h à l’avance en cas d’annulation (sinon la séance est due) ;</li><li>prévenir 15 jours avant la fin du mois pour arrêter les cours.</li></ul></div>'
   + '<div><b>L’enseignant s’engage à :</b><ul><li>être ponctuel et prévenir 24 h à l’avance de toute absence ;</li><li>rattraper chaque séance manquée dans le mois ;</li><li>remplir le compte rendu après chaque séance ;</li><li>ne recevoir aucun paiement direct de la famille et ne pas la démarcher hors KONE.EDUC.</li></ul></div></div>'
   + '<p style="margin:6px 0 0"><b>KONE.EDUC s’engage à</b> suivre les cours, remplacer l’enseignant en cas de besoin, envoyer un bilan mensuel et verser à l’enseignant sa rémunération au plus tard le ' + str(JOUR_VERSEMENT) + ' du mois suivant.</p>'
   + '<p style="margin:4px 0 0">Les signataires déclarent avoir lu et accepté le <b>règlement intérieur de KONE.EDUC</b> (www.kone-educ.com/reglement-interieur.html), dont la présente fiche fait partie.</p>'
@@ -262,7 +265,7 @@ def ancre(m):
     return '<h2 class="titre" id="t' + str([k for k, (t, p) in enumerate(REGLEMENT) if not p][i[0] - 1]) + '">'
 corps = re.sub(r'<h2 class="titre">', ancre, corps)
 main = ('<main class="ri"><h1>Règlement intérieur</h1><p class="sub">Enseignants · Parents et familles · Vendeurs · ' + VERSION + '</p>'
-  + '<div class="cle"><b>L’essentiel :</b> mensualité payée au plus tard le ' + str(JOUR_LIMITE) + ' du mois, uniquement au <b>' + NUMERO + '</b> (KONE.EDUC) · ' + (str(TAUX) + ' % de frais de service, ' + str(PART_ENS) + ' % versés à l’enseignant · ' if INTERNE else '') + 'aucun paiement direct à l’enseignant · absence prévenue 24 h à l’avance · compte rendu après chaque séance.</div>'
+  + '<div class="cle"><b>L’essentiel :</b> mensualité payée au plus tard le ' + str(JOUR_LIMITE) + ' du mois, uniquement sur les numéros officiels de KONE.EDUC (' + NUMEROS + ') · ' + (str(TAUX) + ' % de frais de service, ' + str(PART_ENS) + ' % versés à l’enseignant · ' if INTERNE else '') + 'aucun paiement direct à l’enseignant · absence prévenue 24 h à l’avance · compte rendu après chaque séance.</div>'
   + '<div class="dl"><a href="https://github.com/KoneNamory/kone-educ/raw/main/communication/8-Documents-officiels/KONE-EDUC-reglement-interieur.pdf">⬇ Télécharger en PDF</a><a class="alt" href="https://github.com/KoneNamory/kone-educ/raw/main/communication/8-Documents-officiels/KONE-EDUC-fiche-accord.pdf">⬇ Fiche d’accord à signer</a></div>'
   + '<nav class="toc" aria-label="Sommaire">' + toc + '</nav>' + corps + '<p style="margin-top:30px;color:#5b6884">Une question sur ce règlement ? Écrivez-nous sur WhatsApp au ' + NUMERO + '.</p></main>')
 (ROOT / 'reglement-interieur.html').write_text(head + '<style>' + SITE_CSS + '</style><link rel="stylesheet" href="ke-theme.css"></head>' + body_start + main + footer + '<script src="site.js"></script></body></html>\n', encoding='utf-8')

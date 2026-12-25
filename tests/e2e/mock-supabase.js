@@ -123,7 +123,7 @@
       if (name === 'admin_verify_exam_result') { var er = zx.exam_results.find(function (x) { return x.id === a.p_id; }); if (!er) return { data: null, error: { message: 'Résultat introuvable' } }; er.status = a.p_ok ? 'verified' : 'rejected'; save(zx); return { data: null, error: null }; }
       var stat = function (id) { var v = zx.exam_results.filter(function (x) { return x.teacher_id === id && x.status === 'verified'; }); var ad = v.filter(function (x) { return x.result === 'admis'; }).length; return { v: v, ad: ad }; };
       if (name === 'teacher_badges') { var tpx = (zx.teacher_profiles || []).find(function (x) { return x.id === a.p_id && x.approved; }); if (!tpx) return { data: null, error: null }; var st = stat(a.p_id);
-        var bd = [{ ic: '✅', t: 'Profil vérifié', d: 'Diplôme et identité contrôlés par KONE.EDUC' }]; var by = {}; st.v.forEach(function (x) { by[x.exam] = by[x.exam] || { exam: x.exam, admis: 0, total: 0, annee: x.year }; by[x.exam].total++; if (x.result === 'admis') by[x.exam].admis++; });
+        var bd = tpx.id_doc_path && tpx.diploma_path ? [{ ic: '✅', t: 'Profil vérifié', d: 'Diplôme et identité contrôlés par KONE.EDUC' }] : []; var by = {}; st.v.forEach(function (x) { by[x.exam] = by[x.exam] || { exam: x.exam, admis: 0, total: 0, annee: x.year }; by[x.exam].total++; if (x.result === 'admis') by[x.exam].admis++; });
         Object.keys(by).forEach(function (k) { if (by[k].admis >= 2) bd.push({ ic: '🎯', t: 'Spécialiste ' + k, d: by[k].admis + ' élèves admis' }); });
         return { data: { sessions: 0, students: 0, rating: null, reviews: 0, admis: st.ad, results: st.v.length, success_rate: st.v.length ? Math.round(100 * st.ad / st.v.length) : null, exams: Object.values(by), badges: bd }, error: null }; }
       return { data: (zx.teacher_profiles || []).filter(function (x) { return x.approved; }).map(function (x) { var st = stat(x.id); return { id: x.id, display_name: nmx(x.id), subject: x.subject, location: x.location, photo_url: x.photo_url, rating: null, reviews_count: 0, sessions: 0, admitted: st.ad, results: st.v.length, score: st.ad * 6 }; }).sort(function (p, q) { return q.score - p.score; }), error: null }; }
@@ -362,7 +362,7 @@
       var parts = String(p.full_name || '').trim().split(/\s+/);
       var rv = (db.reviews || []).filter(function (r) { return r.teacher_id === t.id; });
       return { id: t.id, display_name: parts[0] + (parts[1] ? ' ' + parts[1].charAt(0).toUpperCase() + '.' : ''), subject: t.subject, degree: t.degree, experience: t.experience, levels: t.levels, location: t.location, bio: t.bio, photo_url: t.photo_url,
-        rating: rv.length ? Math.round(rv.reduce(function (a, r) { return a + r.rating; }, 0) / rv.length * 10) / 10 : null, reviews_count: rv.length };
+        rating: rv.length ? Math.round(rv.reduce(function (a, r) { return a + r.rating; }, 0) / rv.length * 10) / 10 : null, reviews_count: rv.length, verified: !!(t.id_doc_path && t.diploma_path) };
     });
     return { data: out, error: null };
   };

@@ -26,7 +26,7 @@ def page(fname, title, desc, css, main, scripts, extra_head=''):
     print('écrit', fname)
 
 
-SUPA = '<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'
+SUPA = '<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>'
 
 # ---------------------------------------------------------------- boutique.html
 BQ_CSS = r"""

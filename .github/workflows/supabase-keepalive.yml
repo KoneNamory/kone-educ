@@ -4,6 +4,9 @@ name: Supabase keep-alive
 on:
   schedule:
     - cron: '17 6 */3 * *'
+  # À chaque mise en ligne : la base doit contenir ce que les pages utilisent
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -23,6 +26,7 @@ jobs:
           if [ "$STATUS" = "200" ] || grep -q '"code":"42501"' response.txt; then echo "Base active."; else exit 1; fi
       - name: Vérifier que les tables existent
         run: |
+          exec > >(tee /tmp/base.txt)
           URL=$(grep -o "url: '[^']*'" supabase-config.js | cut -d"'" -f2)
           KEY=$(grep -o "publishableKey: '[^']*'" supabase-config.js | cut -d"'" -f2)
           MISSING=0
@@ -56,6 +60,11 @@ jobs:
             BODY=$(curl -s "$URL/storage/v1/object/public/$BK/verification-inexistante.txt")
             if echo "$BODY" | grep -qi 'bucket not found'; then echo "❌ espace de stockage $BK absent"; echo "::warning::Espace de stockage $BK absent : relancer supabase-schema.sql."; else echo "✅ espace de stockage $BK"; fi
           done
+      # Un élément absent rend la vérification rouge : GitHub prévient alors le propriétaire par e-mail
+      - name: Signaler une base incomplète
+        run: |
+          if grep '❌' /tmp/base.txt; then echo "::error::La base n’est pas à jour : relancer supabase-schema.sql dans Supabase (SQL Editor)."; exit 1; fi
+          echo "Base à jour."
       - name: Vérifier le sitemap et robots.txt en ligne
         run: |
           for U in sitemap.xml robots.txt; do

@@ -11,7 +11,7 @@ for(const m of sql.matchAll(/alter table public\.(\w+)\s+add column if not exist
 const MOCK='window.__KE_COLUMNS='+JSON.stringify(cols)+';'+fs.readFileSync(new URL('./mock-supabase.js',import.meta.url),'utf8');
 const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
 const ctx=await b.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'});
-await ctx.route('**/supabase-js@2',r=>r.fulfill({contentType:'text/javascript',body:MOCK}));
+await ctx.route('**/supabase-js@2*',r=>r.fulfill({contentType:'text/javascript',body:MOCK}));
 await ctx.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.abort());
 const p=await ctx.newPage();const errs=[];const issues=[];
 p.on('pageerror',e=>errs.push(p.url().split('/').pop()+': '+e.message));

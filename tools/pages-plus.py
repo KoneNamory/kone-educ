@@ -12,7 +12,7 @@ BODY_START = base[base.index('<body'):base.index('<main')].replace(' aria-curren
 FOOTER = base[base.index('<footer'):base.index('<script src="site.js">')]
 _src = (ROOT / 'tools' / 'pages-boutique.py').read_text(encoding='utf-8')
 DV_CSS = re.search(r'^DV_CSS = r"""(.*?)^"""', _src, re.S | re.M).group(1)
-SUPA = '<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>'
+SUPA = '<script src="supabase-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>'
 
 
 def page(fname, title, desc, css, main, scripts, extra_head=''):
