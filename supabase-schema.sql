@@ -4102,5 +4102,29 @@ $$;
 drop trigger if exists notify_admins_review on public.reviews;
 create trigger notify_admins_review after insert or update on public.reviews for each row execute function public.notify_admins_review();
 
+-- ============================================================
+-- Mot de passe provisoire d'un compte parent, créé par l'administration (quand l'e-mail « mot de passe oublié » n'arrive pas)
+-- ============================================================
+create or replace function public.admin_reset_password(p_user uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_abc text := 'abcdefghjkmnpqrstuvwxyz23456789'; v_b bytea := extensions.gen_random_bytes(12); v_pw text := ''; i int;
+begin
+  if public.is_admin() is not true then raise exception 'Réservé aux administrateurs'; end if;
+  if not exists (select 1 from public.profiles p join auth.users u on u.id = p.id where p.id = p_user and p.role = 'parent') then
+    raise exception 'Le mot de passe provisoire est réservé aux comptes parents';
+  end if;
+  for i in 0..11 loop v_pw := v_pw || substr(v_abc, 1 + get_byte(v_b, i) % length(v_abc), 1); end loop;
+  update auth.users set encrypted_password = extensions.crypt(v_pw, extensions.gen_salt('bf', 10)), updated_at = now() where id = p_user;
+  delete from auth.sessions where user_id = p_user;
+  insert into public.audit_log (actor_id, action, table_name, record_id, summary)
+  values (auth.uid(), 'password_reset', 'comptes', p_user::text, 'Mot de passe provisoire créé par l’administration');
+  insert into public.notifications (recipient_id, title, body)
+  values (p_user, 'Mot de passe remplacé', 'Notre équipe a créé un mot de passe provisoire pour votre compte. Si vous ne l’avez pas demandé, écrivez-nous sur WhatsApp au 01 61 70 13 61.');
+  return v_pw;
+end;
+$$;
+revoke execute on function public.admin_reset_password(uuid) from public, anon;
+grant execute on function public.admin_reset_password(uuid) to authenticated;
+
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

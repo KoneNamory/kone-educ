@@ -105,6 +105,10 @@ await p.click('#admBar .adm-back');await p.waitForTimeout(200);step('Admin : ret
 step('Inscrits : compteurs parents et enseignants',(await p.textContent('#userKpis')).replace(/\s+/g,' ').includes('Parents1')||(await p.textContent('#userKpis')).replace(/\s+/g,'').includes('Parents1'),(await p.textContent('#userKpis')).replace(/\s+/g,' '));
 await adm('users');await p.click('#userList .u-row:has-text("Yao Kouassi")');await p.waitForTimeout(300);
 step('Inscrits : fiche complète de l’enseignant',await p.locator('#userDialog').isVisible()&&(await p.textContent('#userDetail')).includes('yao@test.ci')&&(await p.textContent('#userDetail')).includes('Dossier complet à 100')&&(await p.textContent('#userDetail')).includes('Cocody, Bingerville'));
+step('Inscrits : pas de mot de passe provisoire pour un enseignant',!(await p.textContent('#userDetail')).includes('mot de passe provisoire'));
+await p.evaluate(()=>{userDialog.close();window.confirm=()=>true;openUser(users.find(u=>u.role==='parent').id)});
+await p.click('#userDetail button:has-text("mot de passe provisoire")');await p.waitForTimeout(300);
+step('Inscrits : mot de passe provisoire d’un parent',(await p.textContent('#tempPw')).includes('provisoire23'));
 await p.evaluate(()=>userDialog.close());
 await adm('security');const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#exportBtn')]);const saved=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));
 step('Sauvegarde : export complet téléchargé',dl.suggestedFilename().startsWith('kone-educ-sauvegarde-')&&Array.isArray(saved.tables.profiles)&&saved.tables.profiles.length>=3&&Array.isArray(saved.tables.teacher_profiles),dl.suggestedFilename());

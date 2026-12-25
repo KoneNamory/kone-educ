@@ -271,6 +271,7 @@
     }
     if (name === 'admin_send_reminders') return { data: 0, error: null };
     if (name === 'admin_email_status') return { data: [{ enabled: false, sender: null }], error: null };
+    if (name === 'admin_reset_password') return { data: 'provisoire23', error: null };
     if (name === 'admin_users') {
       var st3 = load();
       return { data: (st3.__users || []).map(function (u) { var pr = (st3.profiles || []).find(function (x) { return x.id === u.id; }) || {};
