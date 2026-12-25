@@ -1,5 +1,5 @@
 // KONE.EDUC – Rappel discret dans les espaces : confirmer l'adresse e-mail d'un nouveau compte.
-// Rien ne s'affiche tant que l'envoi d'e-mails n'est pas configuré, et le compte n'est jamais bloqué.
+// Rien ne s'affiche tant que la confirmation n'est pas activée (réglage email_confirmation de la base), et le compte n'est jamais bloqué.
 (async function () {
   var client = window.db || supabase.createClient(KONE_EDUC_SUPABASE.url, KONE_EDUC_SUPABASE.publishableKey);
   var s = await client.auth.getUser();

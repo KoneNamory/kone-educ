@@ -3915,7 +3915,15 @@ returns table (enabled boolean, sender text) language sql stable security define
   select private.email_ready(), (select value from private.settings where key = 'email_from') where public.is_admin();
 $$;
 
--- Confirmation d'adresse : une ligne par nouveau compte. Un compte plus ancien n'a pas de ligne et n'est pas concerné.
+-- Interrupteur de la confirmation d'adresse : DÉSACTIVÉE pour l'instant (choix des fondateurs), même avec une clé Brevo.
+-- Pour l'activer : insert into private.settings values ('email_confirmation', 'on') on conflict (key) do update set value = 'on';
+create or replace function private.confirmation_on() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.email_ready() and exists (select 1 from private.settings where key = 'email_confirmation' and value = 'on');
+$$;
+revoke execute on function private.confirmation_on() from public;
+
+-- Confirmation d'adresse : une ligne par compte créé quand la confirmation est active. Un autre compte n'a pas de ligne et n'est pas concerné.
 -- Un compte non confirmé fonctionne normalement ; seuls les e-mails de notification attendent la confirmation.
 create table if not exists private.email_checks (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -3927,7 +3935,7 @@ create or replace function private.send_confirmation(p_user uuid) returns boolea
 language plpgsql security definer set search_path = '' as $$
 declare v_token text; v_email text; v_name text;
 begin
-  if not private.email_ready() then return false; end if;
+  if not private.confirmation_on() then return false; end if;
   select u.email, p.full_name into v_email, v_name from auth.users u left join public.profiles p on p.id = u.id where u.id = p_user;
   if v_email is null then return false; end if;
   v_token := encode(extensions.gen_random_bytes(24), 'hex');
@@ -3954,7 +3962,7 @@ revoke execute on function private.send_confirmation(uuid) from public;
 
 create or replace function public.my_email_status() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('a_confirmer', private.email_ready() and exists (select 1 from private.email_checks where user_id = auth.uid() and verified_at is null),
+  select jsonb_build_object('a_confirmer', private.confirmation_on() and exists (select 1 from private.email_checks where user_id = auth.uid() and verified_at is null),
     'email', (select email from auth.users where id = auth.uid()),
     'envoye', exists (select 1 from private.email_checks where user_id = auth.uid() and sent_at is not null));
 $$;
@@ -4013,9 +4021,11 @@ begin
   values (gen_random_uuid(), v_id, v_id::text,
     jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true), 'email', now(), now(), now());
   insert into public.profiles (id, full_name, phone, role) values (v_id, trim(p_full_name), trim(p_phone), p_role);
-  -- L'adresse reste à confirmer. Un problème d'e-mail ne bloque jamais l'inscription.
-  insert into private.email_checks (user_id) values (v_id);
-  begin perform private.send_confirmation(v_id); exception when others then null; end;
+  -- Adresse à confirmer seulement si la confirmation est active. Un problème d'e-mail ne bloque jamais l'inscription.
+  if private.confirmation_on() then
+    insert into private.email_checks (user_id) values (v_id);
+    begin perform private.send_confirmation(v_id); exception when others then null; end;
+  end if;
   return v_id;
 end;
 $$;
@@ -4026,7 +4036,7 @@ declare v_key text; v_from text; v_to text; v_name text; v_html text;
 begin
   if not private.email_ready() then return new; end if;
   -- Nouveau compte dont l'adresse n'est pas confirmée : la notification reste sur le site seulement
-  if exists (select 1 from private.email_checks where user_id = new.recipient_id and verified_at is null) then return new; end if;
+  if private.confirmation_on() and exists (select 1 from private.email_checks where user_id = new.recipient_id and verified_at is null) then return new; end if;
   select value into v_key from private.settings where key = 'brevo_api_key';
   select value into v_from from private.settings where key = 'email_from';
   select u.email, p.full_name into v_to, v_name from auth.users u left join public.profiles p on p.id = u.id where u.id = new.recipient_id;
