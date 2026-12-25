@@ -24,7 +24,8 @@
       ['activite', '📈', 'Activité', 'Encaissements, élèves suivis, graphiques', null, ['fbCard']],
       ['users', '👥', 'Inscrits', 'Parents, enseignants, vendeurs, comptes'],
       ['surveillance', '🛡️', 'Surveillance et alertes', 'Visites, alertes, recherche par pièce'],
-      ['examresults', '🎓', 'Résultats aux examens', 'Résultats déclarés à vérifier']
+      ['examresults', '🎓', 'Résultats aux examens', 'Résultats déclarés à vérifier'],
+      ['avis', '⭐', 'Avis des parents', 'Valider avant publication']
     ]],
     ['Argent', [
       ['onlinepay', '💳', 'Paiement en ligne', 'Activer, reverser aux vendeurs'],

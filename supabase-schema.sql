@@ -3293,7 +3293,7 @@ begin
 end;
 $$;
 drop trigger if exists anti_flood on public.profiles;
-create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('40', '10');
+create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('300', '10');
 drop trigger if exists anti_flood on public.contact_messages;
 create trigger anti_flood before insert on public.contact_messages for each row execute function public.anti_flood('25', '10');
 drop trigger if exists anti_flood on public.school_requests;
@@ -3844,6 +3844,246 @@ end;
 $$;
 drop trigger if exists watch_approved_teacher on public.teacher_profiles;
 create trigger watch_approved_teacher after update on public.teacher_profiles for each row execute function public.watch_approved_teacher();
+
+-- ============================================================
+-- (remplace create_account, admin_save_email_settings, admin_email_status et email_notification définis plus haut)
+-- Inscriptions : mot de passe de 8 caractères, limite par visiteur et adresse e-mail à confirmer
+-- ============================================================
+-- Inscriptions récentes par visiteur : seule une empreinte de l'adresse IP est gardée, pendant 24 h
+create table if not exists private.signup_attempts (ip_hash text not null, created_at timestamptz not null default now());
+create index if not exists signup_attempts_idx on private.signup_attempts (ip_hash, created_at);
+insert into private.settings values ('ip_salt', encode(extensions.gen_random_bytes(24), 'hex')) on conflict (key) do nothing;
+
+create or replace function private.limit_signup() returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_h jsonb; v_ip text; v_hash text; v_n int;
+begin
+  begin v_h := nullif(current_setting('request.headers', true), '')::jsonb; exception when others then v_h := null; end;
+  v_ip := coalesce(nullif(trim(v_h->>'cf-connecting-ip'), ''), nullif(trim(split_part(coalesce(v_h->>'x-forwarded-for', ''), ',', 1)), ''));
+  if v_ip is null then return; end if;
+  v_hash := encode(extensions.digest(v_ip || (select value from private.settings where key = 'ip_salt'), 'sha256'), 'hex');
+  delete from private.signup_attempts where created_at < now() - interval '24 hours';
+  -- Les opérateurs mobiles partagent une adresse entre plusieurs clients : la limite reste large
+  select count(*) into v_n from private.signup_attempts where ip_hash = v_hash and created_at > now() - interval '10 minutes';
+  if v_n >= 10 then raise exception 'Trop d’inscriptions depuis votre connexion. Réessayez dans 10 minutes ou écrivez-nous sur WhatsApp au 01 61 70 13 61.'; end if;
+  insert into private.signup_attempts (ip_hash) values (v_hash);
+end;
+$$;
+revoke execute on function private.limit_signup() from public;
+
+-- Limite générale relevée : elle ne protège plus que contre une attaque massive. Au-delà de 40, l'administration est prévenue.
+drop trigger if exists anti_flood on public.profiles;
+create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('300', '10');
+create or replace function public.watch_signup_rate() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  select count(*) into v_n from public.profiles where created_at > now() - interval '10 minutes';
+  if v_n >= 40 then
+    perform public.raise_alert('danger', 'inscriptions_rafale', v_n || ' inscriptions en 10 minutes : possible robot. Les inscriptions restent ouvertes.', null, to_char(now(), 'YYYYMMDDHH24'));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_signup_rate on public.profiles;
+create trigger watch_signup_rate after insert on public.profiles for each row execute function public.watch_signup_rate();
+
+-- L'envoi d'e-mails est prêt seulement avec une vraie clé API Brevo
+create or replace function private.email_ready() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.settings where key = 'brevo_api_key' and value like 'xkeysib-%' and length(value) > 30)
+     and exists (select 1 from private.settings where key = 'email_from');
+$$;
+revoke execute on function private.email_ready() from public;
+
+create or replace function public.admin_save_email_settings(p_api_key text, p_sender text)
+returns void language plpgsql security definer set search_path = public, private as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé aux administrateurs'; end if;
+  if coalesce(trim(p_sender), '') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Adresse d’expéditeur invalide'; end if;
+  if coalesce(trim(p_api_key), '') <> '' then
+    if trim(p_api_key) not like 'xkeysib-%' or length(trim(p_api_key)) <= 30 then
+      raise exception 'Clé refusée : une clé API Brevo commence par « xkeysib- ». Copiez-la en entier depuis Brevo.';
+    end if;
+    insert into private.settings values ('brevo_api_key', trim(p_api_key)) on conflict (key) do update set value = excluded.value;
+  end if;
+  insert into private.settings values ('email_from', lower(trim(p_sender))) on conflict (key) do update set value = excluded.value;
+end;
+$$;
+create or replace function public.admin_email_status()
+returns table (enabled boolean, sender text) language sql stable security definer set search_path = public, private as $$
+  select private.email_ready(), (select value from private.settings where key = 'email_from') where public.is_admin();
+$$;
+
+-- Confirmation d'adresse : une ligne par nouveau compte. Un compte plus ancien n'a pas de ligne et n'est pas concerné.
+-- Un compte non confirmé fonctionne normalement ; seuls les e-mails de notification attendent la confirmation.
+create table if not exists private.email_checks (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  token_hash text, sent_at timestamptz, sends int not null default 0, verified_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create or replace function private.send_confirmation(p_user uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v_token text; v_email text; v_name text;
+begin
+  if not private.email_ready() then return false; end if;
+  select u.email, p.full_name into v_email, v_name from auth.users u left join public.profiles p on p.id = u.id where u.id = p_user;
+  if v_email is null then return false; end if;
+  v_token := encode(extensions.gen_random_bytes(24), 'hex');
+  update private.email_checks set token_hash = encode(extensions.digest(v_token, 'sha256'), 'hex'), sent_at = now(), sends = sends + 1
+   where user_id = p_user and verified_at is null;
+  if not found then return false; end if;
+  perform net.http_post(
+    url := 'https://api.brevo.com/v3/smtp/email',
+    headers := jsonb_build_object('api-key', (select value from private.settings where key = 'brevo_api_key'), 'Content-Type', 'application/json', 'accept', 'application/json'),
+    body := jsonb_build_object(
+      'sender', jsonb_build_object('name', 'KONE.EDUC', 'email', (select value from private.settings where key = 'email_from')),
+      'to', jsonb_build_array(jsonb_build_object('email', v_email)),
+      'subject', 'Confirmez votre adresse e-mail — KONE.EDUC',
+      'htmlContent', '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0f1b37">'
+        || '<p style="font-size:22px;font-weight:800;color:#1559eb;margin:0 0 18px">KONE.<span style="color:#fa7518">EDUC</span></p>'
+        || '<p>Bonjour ' || replace(replace(replace(coalesce(v_name, ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;') || ',</p>'
+        || '<p style="line-height:1.6">Confirmez cette adresse pour recevoir les nouvelles de vos cours. Le lien est valable 48 heures.</p>'
+        || '<p style="margin:24px 0"><a href="https://www.kone-educ.com/confirmer-email.html?jeton=' || v_token || '" style="background:#1559eb;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">Confirmer mon adresse</a></p>'
+        || '<p style="color:#5b6884;font-size:13px">Vous n’avez pas créé de compte ? Ne cliquez pas et prévenez-nous sur WhatsApp : 01 61 70 13 61.</p></div>'));
+  return true;
+end;
+$$;
+revoke execute on function private.send_confirmation(uuid) from public;
+
+create or replace function public.my_email_status() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('a_confirmer', private.email_ready() and exists (select 1 from private.email_checks where user_id = auth.uid() and verified_at is null),
+    'email', (select email from auth.users where id = auth.uid()),
+    'envoye', exists (select 1 from private.email_checks where user_id = auth.uid() and sent_at is not null));
+$$;
+revoke execute on function public.my_email_status() from public, anon;
+grant execute on function public.my_email_status() to authenticated;
+
+create or replace function public.resend_email_confirmation() returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v private.email_checks;
+begin
+  select * into v from private.email_checks where user_id = auth.uid() and verified_at is null for update;
+  if v.user_id is null then return false; end if;
+  if v.sent_at > now() - interval '2 minutes' then raise exception 'Un e-mail vient d’être envoyé. Attendez 2 minutes avant d’en demander un autre.'; end if;
+  if v.sends >= 5 and v.sent_at > now() - interval '24 hours' then raise exception 'Trop d’envois. Réessayez demain ou écrivez-nous sur WhatsApp.'; end if;
+  return private.send_confirmation(auth.uid());
+end;
+$$;
+revoke execute on function public.resend_email_confirmation() from public, anon;
+grant execute on function public.resend_email_confirmation() to authenticated;
+
+create or replace function public.confirm_email(p_token text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update private.email_checks set verified_at = now(), token_hash = null
+   where token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex') and verified_at is null and sent_at > now() - interval '48 hours';
+  return found;
+end;
+$$;
+revoke execute on function public.confirm_email(text) from public;
+grant execute on function public.confirm_email(text) to anon, authenticated;
+
+create or replace function public.create_account(p_email text, p_password text, p_full_name text, p_phone text, p_role text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_id uuid := gen_random_uuid();
+  v_email text := lower(trim(p_email));
+begin
+  if v_email is null or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Adresse e-mail invalide'; end if;
+  if length(coalesce(p_password, '')) < 8 then raise exception 'Le mot de passe doit contenir au moins 8 caractères'; end if;
+  if p_role is null or p_role not in ('parent', 'teacher', 'seller') then raise exception 'Type de compte invalide'; end if;
+  if length(trim(coalesce(p_full_name, ''))) < 2 or length(p_full_name) > 120 then raise exception 'Nom invalide'; end if;
+  if length(trim(coalesce(p_phone, ''))) < 8 or length(p_phone) > 30 then raise exception 'Numéro de téléphone invalide'; end if;
+  if exists (select 1 from auth.users where lower(email) = v_email) then
+    raise exception 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
+  end if;
+  perform private.limit_signup();
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current,
+    phone_change, phone_change_token, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email,
+    extensions.crypt(p_password, extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', trim(p_full_name)), now(), now(),
+    '', '', '', '', '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_id, v_id::text,
+    jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true), 'email', now(), now(), now());
+  insert into public.profiles (id, full_name, phone, role) values (v_id, trim(p_full_name), trim(p_phone), p_role);
+  -- L'adresse reste à confirmer. Un problème d'e-mail ne bloque jamais l'inscription.
+  insert into private.email_checks (user_id) values (v_id);
+  begin perform private.send_confirmation(v_id); exception when others then null; end;
+  return v_id;
+end;
+$$;
+
+create or replace function public.email_notification() returns trigger
+language plpgsql security definer set search_path = public, private, extensions as $$
+declare v_key text; v_from text; v_to text; v_name text; v_html text;
+begin
+  if not private.email_ready() then return new; end if;
+  -- Nouveau compte dont l'adresse n'est pas confirmée : la notification reste sur le site seulement
+  if exists (select 1 from private.email_checks where user_id = new.recipient_id and verified_at is null) then return new; end if;
+  select value into v_key from private.settings where key = 'brevo_api_key';
+  select value into v_from from private.settings where key = 'email_from';
+  select u.email, p.full_name into v_to, v_name from auth.users u left join public.profiles p on p.id = u.id where u.id = new.recipient_id;
+  if v_to is null or v_from is null then return new; end if;
+  v_html := '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0f1b37">'
+    || '<p style="font-size:22px;font-weight:800;color:#1559eb;margin:0 0 18px">KONE.<span style="color:#fa7518">EDUC</span></p>'
+    || '<p>Bonjour ' || replace(replace(coalesce(v_name, ''), '<', '&lt;'), '>', '&gt;') || ',</p>'
+    || '<h2 style="font-size:19px;margin:18px 0 8px">' || replace(replace(new.title, '<', '&lt;'), '>', '&gt;') || '</h2>'
+    || '<p style="font-size:15px;line-height:1.6">' || replace(replace(new.body, '<', '&lt;'), '>', '&gt;') || '</p>'
+    || '<p style="margin:24px 0"><a href="https://www.kone-educ.com/connexion.html" style="background:#1559eb;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">Ouvrir mon espace</a></p>'
+    || '<p style="color:#5b6884;font-size:13px">Une question ? WhatsApp : 01 61 70 13 61<br>KONE.EDUC — L’excellence à domicile</p></div>';
+  perform net.http_post(
+    url := 'https://api.brevo.com/v3/smtp/email',
+    headers := jsonb_build_object('api-key', v_key, 'Content-Type', 'application/json', 'accept', 'application/json'),
+    body := jsonb_build_object(
+      'sender', jsonb_build_object('name', 'KONE.EDUC', 'email', v_from),
+      'to', jsonb_build_array(jsonb_build_object('email', v_to, 'name', coalesce(v_name, v_to))),
+      'subject', new.title || ' — KONE.EDUC',
+      'htmlContent', v_html));
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+-- ============================================================
+-- Avis des parents : publiés seulement après validation par l'administration
+-- is_public = visible par tous ; publish_requested = le parent demande la publication
+-- ============================================================
+alter table public.reviews add column if not exists publish_requested boolean not null default false;
+create or replace function public.moderate_review() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.is_admin() then return new; end if;
+  if tg_op = 'UPDATE' and old.is_public and new.is_public and new.rating = old.rating and new.comment is not distinct from old.comment then
+    new.publish_requested := old.publish_requested; return new;
+  end if;
+  new.publish_requested := coalesce(new.is_public, false);
+  new.is_public := false;
+  return new;
+end;
+$$;
+drop trigger if exists moderate_review on public.reviews;
+create trigger moderate_review before insert or update on public.reviews for each row execute function public.moderate_review();
+create or replace function public.notify_admins_review() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.publish_requested and not new.is_public and (tg_op = 'INSERT' or not old.publish_requested or old.is_public) then
+    insert into public.notifications (recipient_id, title, body, link)
+    select a.id, 'Avis à valider ⭐', 'Un parent demande la publication de son avis (' || new.rating || '/5).', 'espace-admin.html#avis'
+    from public.profiles a where a.role = 'admin';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists notify_admins_review on public.reviews;
+create trigger notify_admins_review after insert or update on public.reviews for each row execute function public.notify_admins_review();
 
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';

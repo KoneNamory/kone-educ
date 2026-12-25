@@ -26,14 +26,14 @@ const db=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__ke_db')||'{}'));
 const logout=()=>p.evaluate(()=>localStorage.removeItem('__ke_user'));
 // 0. Admin créé depuis le tableau de bord Supabase
 await go('index.html');
-await p.evaluate(()=>{localStorage.clear();const db={__users:[{id:'admin-1',email:'admin@kone.ci',password:'secret1'}],profiles:[{id:'admin-1',full_name:'Kone Namory',role:'admin',phone:'0161701361'}]};localStorage.setItem('__ke_db',JSON.stringify(db))});
+await p.evaluate(()=>{localStorage.clear();const db={__users:[{id:'admin-1',email:'admin@kone.ci',password:'secret12'}],profiles:[{id:'admin-1',full_name:'Kone Namory',role:'admin',phone:'0161701361'}]};localStorage.setItem('__ke_db',JSON.stringify(db))});
 // 1. Inscription parent
 await go('index.html');await p.click('.ke-actions a[href="connexion.html"]');await p.waitForTimeout(300);
 step('Accueil : « Se connecter » demande Parent ou Enseignant',await p.locator('dialog.ke-account').isVisible()&&(await p.textContent('dialog.ke-account')).includes('Enseignant'));
 await p.click('dialog.ke-account a[href="inscription.html?role=parent"]');await p.waitForTimeout(500);
 step('Inscription : compte Parent présélectionné',(await p.inputValue('#role'))==='parent'&&await p.locator('#form').isVisible()&&(await p.textContent('#title')).includes('Parent'));
 await go('inscription.html');step('Inscription : la question Parent / Enseignant est posée d’abord',await p.locator('#form').isHidden());await p.click('.role[data-role=parent]');
-await p.fill('#fullName','Mariam Koné');await p.fill('#phone','0700112233');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret1');
+await p.fill('#fullName','Mariam Koné');await p.fill('#phone','0700112233');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret12');
 await p.click('form button');await p.waitForTimeout(800);
 step('Inscription parent → espace parent',p.url().endsWith('espace-parent.html'),p.url().split('/').pop());
 step('Inscription directe, sans e-mail de confirmation',await p.evaluate(()=>localStorage.getItem('koneEducPendingProfile')===null&&JSON.parse(localStorage.getItem('__ke_db')).profiles.some(x=>x.full_name==='Mariam Koné'&&x.role==='parent')));
@@ -64,7 +64,7 @@ await go('reservation.html');await p.waitForTimeout(300);step('Réservation : bo
 // 4. Inscription + candidature enseignant
 await logout();await go('candidature-enseignant.html');await p.waitForTimeout(300);step('Candidature sans connexion : invitation à créer un compte',(await p.locator('.login-first a[href="inscription.html?role=teacher"]').count())===1);
 await go('inscription.html?role=teacher');
-step('Rôle Enseignant présélectionné',(await p.inputValue('#role'))==='teacher');await p.fill('#fullName','Yao Kouassi');await p.fill('#phone','0500112233');await p.fill('#email','yao@test.ci');await p.fill('#password','secret1');
+step('Rôle Enseignant présélectionné',(await p.inputValue('#role'))==='teacher');await p.fill('#fullName','Yao Kouassi');await p.fill('#phone','0500112233');await p.fill('#email','yao@test.ci');await p.fill('#password','secret12');
 await p.click('form button');await p.waitForTimeout(800);
 step('Inscription enseignant → candidature',p.url().endsWith('candidature-enseignant.html'),p.url().split('/').pop());
 await go('espace-enseignant.html');step('Espace enseignant sans dossier : invitation à le compléter, sans erreur',!(await p.textContent('#message')).includes('Erreur')&&(await p.locator('#profile a[href="candidature-enseignant.html"]').count())===1&&await p.locator('#availabilityCard').isHidden(),(await p.textContent('#message')));
@@ -97,7 +97,7 @@ d=await db();step('Dossier complété sans tout ressaisir',!!(d.teacher_profiles
 await go('offres.html');await p.waitForTimeout(300);step('Offres : enseignant non validé bloqué',(await p.textContent('#content')).includes('en cours de validation')&&(await p.locator('.o-card').count())===0);
 await go('espace-enseignant.html');step('Espace enseignant : dossier complet',(await p.textContent('#profile')).includes('Dossier complet'));
 // 5. Administrateur
-await logout();await go('connexion.html?espace=equipe');await p.fill('#email',' Admin@Kone.ci ');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?espace=equipe');await p.fill('#email',' Admin@Kone.ci ');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 step('Connexion admin → administration (e-mail avec espaces et majuscules accepté)',p.url().endsWith('espace-admin.html'));
 step('Admin : écran d’options (rubriques masquées tant qu’on n’appuie pas)',(await p.locator('.adm-tile').count())>=14&&await p.locator('#users').isHidden()&&await p.locator('#admBar').isHidden());
 await p.click('.adm-tile[data-go="users"]');await p.waitForTimeout(250);step('Admin : un appui ouvre la rubrique seule',await p.locator('#users').isVisible()&&await p.locator('#security').isHidden()&&p.url().endsWith('#users')&&(await p.textContent('#admCur')).includes('Inscrits'));
@@ -115,12 +115,12 @@ await p.click('#teachers button:has-text("Valider")');await p.waitForTimeout(500
 d=await db();step('Validation de l’enseignant',d.teacher_profiles[0].approved===true);
 const reqId=d.course_requests.find(r=>r.student_name==='Awa Koné').id;
 // 5 bis. Offres de cours : l'enseignant validé postule, l'admin choisit sa candidature
-await logout();await go('connexion.html?role=teacher');await p.fill('#email','yao@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?role=teacher');await p.fill('#email','yao@test.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await go('offres.html');await p.waitForTimeout(300);
 step('Offres : demande en attente visible, sans le nom de l’élève',(await p.locator('.o-card',{hasText:'Cocody'}).count())===1&&!(await p.textContent('#content')).includes('Awa Koné')&&(await p.textContent('#content')).includes('Votre matière'));
 await p.click('.o-card button:has-text("Postuler")');await p.fill('.o-apply textarea','Disponible le mercredi et le samedi.');await p.click('.o-apply button:has-text("Envoyer")');await p.waitForTimeout(500);
 d=await db();step('Candidature à une offre',(d.course_applications||[]).length===1&&d.course_applications[0].course_request_id===reqId&&(await p.textContent('#offers')).includes('En cours d’étude'));
-await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await adm('demandes');step('Admin : candidature visible sur la demande',(await p.locator('#requests .apps',{hasText:'Yao Kouassi'}).count())===1&&(await p.textContent('#requests .apps')).includes('Disponible le mercredi'));
 step('Admin : liste des enseignants visible et classée',await p.locator('#teacher-'+reqId).isVisible()&&(await p.textContent('#teacher-'+reqId)).includes('Yao Kouassi')&&(await p.textContent('#teacher-'+reqId)).includes('Recommandé')&&(await p.textContent('#teacher-'+reqId)).includes('Même matière')&&(await p.textContent('#teacher-'+reqId)).includes('A postulé'));
 await p.click('#requests .apps button:has-text("Choisir")');await p.waitForTimeout(600);
@@ -137,14 +137,14 @@ d=await db();step('Factures du mois générées en un clic (échéance le 10)',(
 step('Facturation : à encaisser affiché',(await p.textContent('#billKpis')).replace(/\s/g,'').includes('40000'),(await p.textContent('#billKpis')).replace(/\s+/g,' '));
 await p.click('#genBtn',{force:true}).catch(()=>{});await p.waitForTimeout(300);d=await db();step('Pas de facture en double',(d.invoices||[]).length===1);
 // 6. Parent : paiement
-await logout();await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 d=await db();await go('facture.html?id='+d.invoices[0].id);await p.waitForTimeout(400);step('Facture imprimable pour le parent',(await p.textContent('#sheet')).includes('KE-')&&(await p.textContent('#sheet')).includes('Facture')&&(await p.textContent('#sheet')).replace(/\s/g,'').includes('40000FCFA'));
 await go('paiements.html');await p.waitForTimeout(400);step('Paiements : option « À payer » avec 1 facture',(await p.locator('.ken-tile[data-go="apayer"] .ken-badge').textContent())==='1'&&await p.locator('#box').isHidden());
 await p.click('.ken-tile[data-go="apayer"]');await p.waitForTimeout(250);step('Paiements : « À payer » n’affiche que les factures à régler',await p.locator('#box').isVisible()&&(await p.locator('#list [data-ken-st="apayer"]:visible').count())===1);
 await p.selectOption('select[name=method]','moov_money');await p.fill('input[name=reference]','T_ABC123');await p.click('#list form .btn');await p.waitForTimeout(500);
 d=await db();step('Déclaration du paiement par le parent (Moov Money)',d.invoices[0].status==='pending'&&d.invoices[0].payment_method==='moov_money'&&d.invoices[0].payment_reference==='T_ABC123');
 // 7. Admin confirme
-await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?espace=equipe');await p.fill('#email','admin@kone.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await adm('billing');await p.click('text=Confirmer le paiement');await p.waitForTimeout(500);
 {const mid=(await db()).profiles.find(x=>x.full_name==='Mariam Koné').id;
 await go('gestion-documents.html?pour='+mid);await p.waitForTimeout(500);
@@ -172,7 +172,7 @@ d=await db();step('Versements : versement du mois généré',(d.teacher_payouts|
 {const pid=d.teacher_payouts[0].id;await p.selectOption('#met-'+pid,'wave');await p.fill('#ref-'+pid,'WV123');await p.click('#payouts .p-row button:has-text("Marquer versé")');await p.waitForTimeout(500);}
 d=await db();step('Versements : marqué comme versé',d.teacher_payouts[0].status==='paid'&&d.teacher_payouts[0].payment_method==='wave'&&d.teacher_payouts[0].payment_reference==='WV123');
 // 8. Enseignant : compte rendu + message
-await logout();await go('connexion.html?role=teacher');await p.fill('#email','yao@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?role=teacher');await p.fill('#email','yao@test.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await go('versements.html');await p.waitForTimeout(600);{const tv=await p.textContent('#teacherView');step('Mes gains : versement visible côté enseignant',await p.locator('#teacherView').isVisible()&&tv.includes('30')&&tv.includes('Wave')&&await p.locator('#adminView').isHidden());}
 step('Versements : options de l’enseignant (versements, numéro de réception)',await p.locator('.ken-tile[data-go="mesVersements"]').isVisible()&&await p.locator('.ken-tile[data-go="pvBox"]').isVisible()&&await p.locator('.ken-tile[data-go="aVerser"]').isHidden());
 await go('ressources.html');await p.waitForTimeout(500);step('Cloche : notification non lue visible',(await p.locator('.ke-bell span:not([hidden])').count())===1,await p.textContent('.ke-bell'));
@@ -198,7 +198,7 @@ d=await db();step('Bilan : appréciation publiée par l’enseignant',(d.monthly
 await go('messagerie.html?cours='+reqId);await p.fill('#body','Bonjour, Awa a bien travaillé.');await p.click('#send');await p.waitForTimeout(500);
 d=await db();step('Message de l’enseignant',(d.messages||[]).length===1);
 // 9. Parent : suivi, avis, réponse
-await logout();await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await logout();await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await go('suivi.html?cours='+reqId);step('Parent voit le compte rendu',(await p.textContent('#reports')).includes('Pythagore'));
 await go('espace-parent.html');await p.waitForTimeout(600);step('Espace parent : bandeau « premier cours » affiché',(await p.locator('#fbBanner .fb-banner').count())===1);
 await p.click('#fbBanner .fb-banner');await p.waitForTimeout(700);
@@ -208,7 +208,7 @@ d=await db();step('Avis premier cours : réponse enregistrée',d.first_lesson_fe
 await go('espace-parent.html');await p.waitForTimeout(500);step('Espace parent : bandeau retiré après réponse',(await p.locator('#fbBanner .fb-banner').count())===0);
 await go('suivi.html?cours='+reqId);await p.waitForTimeout(400);
 await p.click('#stars button:nth-child(5)');await p.fill('#reviewComment','Très bon enseignant');await p.click('#reviewBtn');await p.waitForTimeout(500);
-d=await db();step('Avis du parent',(d.reviews||[]).length===1&&d.reviews[0].rating===5);
+d=await db();step('Avis du parent',(d.reviews||[]).length===1&&d.reviews[0].rating===5);step('Avis : le parent est prévenu de la relecture',(await p.textContent('#reviewStatus')).includes('après relecture'));
 await go('bilan.html?cours='+reqId);await p.waitForTimeout(500);const bil=await p.textContent('#sheet');step('Bilan parent : appréciation visible, sans formulaire',bil.includes('progresse bien')&&bil.includes('Calcul littéral')&&await p.locator('#apprForm').count()===0);
 await go('planning.html');await p.waitForTimeout(400);step('Planning parent : séances visibles, sans planification',(await p.locator('.pl-s').count())>=2&&await p.locator('#planCard').isHidden());
 await p.locator('.pl-s button:has-text("Demander un report")').first().click();await p.waitForTimeout(500);
@@ -220,7 +220,7 @@ d=await db();step('Réponse du parent',(d.messages||[]).length===2);
 await logout();await go('enseignants.html');await p.waitForTimeout(400);const pub=await p.textContent('#teachers-grid');step('Profil public de l’enseignant validé',pub.includes('Yao K.')&&pub.includes('5/5')&&!pub.includes('0500112233'),pub.slice(0,80).replace(/\s+/g,' '));
 await p.locator('#teachers-grid .teacher',{hasText:'Yao K.'}).locator('a.book',{hasText:'Voir le profil'}).click();await p.waitForTimeout(800);
 const fiche=await p.textContent('#page');step('Fiche publique : profil, note et avis vérifié publié',p.url().includes('enseignant.html?id=')&&fiche.includes('Yao K.')&&fiche.includes('Très bon enseignant')&&fiche.includes('Avis vérifié')&&!fiche.includes('0500112233')&&!fiche.includes('Kouassi'));
-await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await go('enseignants.html');await p.locator('#teachers-grid .teacher',{hasText:'Yao K.'}).locator('a.book',{hasText:'Demander cet enseignant'}).click();await p.waitForTimeout(900);
 step('Réservation : enseignant souhaité affiché',(await p.textContent('#chosen-teacher')).includes('Yao K.'));
 await p.fill('input[name=studentName]','Fatou Koné');{const lv=await p.$$eval('select[name=level] option',o=>o.map(x=>x.value).filter(Boolean));await p.selectOption('select[name=level]',lv[2]);}
@@ -230,7 +230,7 @@ await tick('input[name=format][value="À domicile"]');await tick('input[name=day
 await p.click('#booking-form button[type=submit], #booking-form button');await p.waitForTimeout(700);
 d=await db();{const last=d.course_requests[d.course_requests.length-1];const yao=d.profiles.find(x=>x.full_name&&x.full_name.startsWith('Yao'));step('Demande envoyée avec l’enseignant souhaité',last.student_name==='Fatou Koné'&&yao&&last.preferred_teacher_id===yao.id&&(await p.textContent('#booking-success')).includes('Yao K.'));}
 // 9 ter. Suppression de compte (exigence Google Play)
-await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
+await go('connexion.html?role=parent');await p.fill('#email','mariam@test.ci');await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(800);
 await go('espace-parent.html');step('Espace parent : lien « Supprimer mon compte »',(await p.locator('a[href="suppression-compte.html"]').count())===1);
 await go('suppression-compte.html');await p.waitForTimeout(500);step('Suppression : bouton désactivé tant que non confirmé',await p.locator('#scForm').isVisible()&&await p.locator('#scBtn').isDisabled());
 await p.check('#scConfirm');await p.fill('#scReason','Test');await p.click('#scBtn');await p.waitForTimeout(500);
@@ -249,12 +249,12 @@ await p.selectOption('#commune','Cocody');await p.selectOption('#quartier','Autr
 step('Réservation : autre quartier précisé',(await p.locator('#commune-autre').isHidden())&&(await p.evaluate(()=>getAbidjanLocation('commune','quartier').text))==='Cocody · Palmeraie');
 await go('cours-de-mathematiques-a-domicile-abidjan.html');await p.waitForTimeout(800);step('Page matière : enseignants de mathématiques affichés',(await p.locator('#teachers .t').count())>=1);
 // 9 quinquies. Boutique : vendeur, validation, commande d'un parent, livraison, avis
-const loginAs=async(role,email)=>{await logout();await go(role==='admin'?'connexion.html?espace=equipe':'connexion.html?role='+role);await p.fill('#email',email);await p.fill('#password','secret1');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(900)};
+const loginAs=async(role,email)=>{await logout();await go(role==='admin'?'connexion.html?espace=equipe':'connexion.html?role='+role);await p.fill('#email',email);await p.fill('#password','secret12');await p.click('#form button[type=submit], #form > button');await p.waitForTimeout(900)};
 await logout();await go('index.html');await p.click('.ke-actions a[href="connexion.html"]');await p.waitForTimeout(300);
 step('Accueil : la fenêtre de connexion propose aussi « Vendeur »',(await p.textContent('dialog.ke-account')).includes('Vendeur'));
 await go('devenir-vendeur.html');step('Page « Devenir vendeur » : avantages, étapes et FAQ',(await p.locator('.dv-card').count())===6&&(await p.locator('.dv-faq details').count())>=6&&(await p.locator('a[href="inscription.html?role=seller"]').count())>=1);
 await go('inscription.html?role=seller');step('Inscription : carte Vendeur présélectionnée',(await p.textContent('#title'))==='Compte Vendeur');
-await p.fill('#fullName','Awa Traoré');await p.fill('#phone','0701010101');await p.fill('#email','awa@test.ci');await p.fill('#password','secret1');await p.click('#form button');await p.waitForTimeout(1200);
+await p.fill('#fullName','Awa Traoré');await p.fill('#phone','0701010101');await p.fill('#email','awa@test.ci');await p.fill('#password','secret12');await p.click('#form button');await p.waitForTimeout(1200);
 d=await db();step('Inscription vendeur → espace vendeur',p.url().includes('espace-vendeur.html')&&d.profiles.some(x=>x.full_name==='Awa Traoré'&&x.role==='seller'));
 step('Espace vendeur : formulaire d’ouverture de boutique',await p.locator('#sf').isVisible()&&(await p.locator('.v-zone').count())>=15);
 await p.fill('#sName','Librairie Awa');await p.fill('#sIdNum','CI0012345678');await p.setInputFiles('#sIdFile','assets/icons/favicon-48.png');await p.fill('#sAddr','Face à la pharmacie');await p.selectOption('#sCommune','Cocody');await p.selectOption('#sQuartier','Angré');
@@ -411,7 +411,7 @@ await logout();await go('reservation.html');await p.waitForTimeout(500);await p.
 await p.selectOption('#commune','Yopougon');await p.waitForTimeout(100);{const qs=await p.$$eval('#quartier option',o=>o.map(x=>x.value).filter(Boolean));await p.selectOption('#quartier',qs[0]);}
 await tick('input[name=format][value="En ligne"]');await tick('input[name=days][value=Lundi]');await p.fill('input[name=parentName]','Adjoua Yao');await p.fill('input[name=phone]','0505050505');await p.fill('input[name=email]','adjoua@test.ci');await tick('#booking-form input[type=checkbox]:not([name])');
 await p.click('#booking-form button[type=submit]');await p.waitForTimeout(700);step('Visiteur : la validation demande de créer un espace parent',await p.locator('#rsAccount[open]').isVisible());
-await p.fill('#accPw','secret1');await p.click('#accGo');await p.waitForTimeout(1500);
+await p.fill('#accPw','secret12');await p.click('#accGo');await p.waitForTimeout(1500);
 {const dd=await db();const cr=(dd.course_requests||[]).find(r=>r.student_name==='Koffi Yao');step('Visiteur : compte parent créé puis demande enregistrée (plusieurs matières, système français)',await p.locator('#booking-success').isVisible()&&!!cr&&cr.subject.includes('Philosophie')&&cr.subject.includes('Anglais')&&cr.education_system==='Système français'&&dd.profiles.some(x=>x.full_name==='Adjoua Yao'&&x.role==='parent'));}
 await go('reservation.html');await p.waitForTimeout(500);step('Réservation : villes de l’intérieur (Bouaké, Yamoussoukro…)',(await p.locator('optgroup[label="Autres villes de Côte d’Ivoire"] option').count())>=40);
 // 9 nonies. Bilan de niveau, 15 minutes par jour, parrainage, établissements, points relais

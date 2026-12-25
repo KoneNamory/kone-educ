@@ -162,7 +162,7 @@
   document.querySelectorAll('.f-hide').forEach(function (b) {
     b.onclick = async function () {
       if (!confirm('Masquer cet avis de la fiche publique ?')) return;
-      var x = await db.from('reviews').update({ is_public: false }).eq('id', Number(b.dataset.id));
+      var x = await db.from('reviews').update({ is_public: false, publish_requested: false }).eq('id', Number(b.dataset.id));
       if (x.error) { alert('Erreur : ' + x.error.message); return; }
       b.closest('.f-rev').remove();
     };
