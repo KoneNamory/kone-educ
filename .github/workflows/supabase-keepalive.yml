@@ -4,6 +4,9 @@ name: Supabase keep-alive
 on:
   schedule:
     - cron: '17 6 */3 * *'
+  # À chaque mise en ligne : la base doit contenir ce que les pages utilisent
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -23,6 +26,7 @@ jobs:
           if [ "$STATUS" = "200" ] || grep -q '"code":"42501"' response.txt; then echo "Base active."; else exit 1; fi
       - name: Vérifier que les tables existent
         run: |
+          exec > >(tee /tmp/base.txt)
           URL=$(grep -o "url: '[^']*'" supabase-config.js | cut -d"'" -f2)
           KEY=$(grep -o "publishableKey: '[^']*'" supabase-config.js | cut -d"'" -f2)
           MISSING=0
@@ -32,7 +36,7 @@ jobs:
           done
           if [ "$MISSING" = "1" ]; then echo "::warning::Des tables manquent : relancer supabase-schema.sql dans Supabase (SQL Editor)."; fi
           # Colonnes ajoutées après coup : une erreur 42703 signifie que la colonne manque.
-          for TC in teacher_profiles.levels teacher_profiles.location teacher_profiles.photo_url teacher_profiles.id_doc_path teacher_profiles.diploma_path teacher_profiles.cv_path course_requests.monthly_fee invoices.due_date course_requests.preferred_teacher_id reviews.is_public documents.recipient_id profiles.avatar_url course_requests.online_room shops.id_doc_path course_requests.education_system teacher_profiles.education_systems teacher_profiles.experience_years products.photos teacher_profiles.payout_phone orders.settled_at teacher_profiles.id_doc_number shops.id_doc_number_ocr course_requests.formula profiles.referred_by; do
+          for TC in teacher_profiles.levels teacher_profiles.location teacher_profiles.photo_url teacher_profiles.id_doc_path teacher_profiles.diploma_path teacher_profiles.cv_path course_requests.monthly_fee invoices.due_date course_requests.preferred_teacher_id reviews.is_public documents.recipient_id profiles.avatar_url course_requests.online_room shops.id_doc_path course_requests.education_system teacher_profiles.education_systems teacher_profiles.experience_years products.photos teacher_profiles.payout_phone orders.settled_at teacher_profiles.id_doc_number shops.id_doc_number_ocr course_requests.formula profiles.referred_by reviews.publish_requested; do
             BODY=$(curl -s "$URL/rest/v1/${TC%%.*}?select=${TC#*.}&limit=0" -H "apikey: $KEY")
             if echo "$BODY" | grep -q '42703'; then echo "❌ colonne $TC absente"; echo "::warning::Colonne $TC absente : relancer supabase-schema.sql."; else echo "✅ colonne $TC"; fi
           done
@@ -46,7 +50,7 @@ jobs:
           AUTH=$(curl -s -o /dev/null -w '%{http_code}' "$URL/auth/v1/health" -H "apikey: $KEY")
           if [ "$AUTH" = "200" ]; then echo "✅ service de connexion (Auth)"; else echo "❌ service de connexion (HTTP $AUTH)"; echo "::warning::Service de connexion Supabase indisponible (HTTP $AUTH)."; fi
           # Fonctions réservées : présentes si elles répondent autre chose que « introuvable » (PGRST202 / 404)
-          for SPEC in 'admin_users|{}' 'teacher_offers|{}' 'generate_month_invoices|{"p_month":"2000-01-01"}' 'admin_set_profile|{"p_id":"00000000-0000-0000-0000-000000000000","p_role":"parent"}' 'teacher_badges|{"p_id":"00000000-0000-0000-0000-000000000000"}' 'public_teacher_ranking|{}' 'course_room|{"p_course":0}' 'set_my_avatar|{"p_url":null}' 'online_payment_enabled|{}' 'course_contract|{"p_course":0}' 'public_teacher_profile|{"p_id":"00000000-0000-0000-0000-000000000000"}' 'public_site_stats|{}' 'public_offer_settings|{}' 'public_recent_reviews|{}' 'set_my_referrer|{"p_code":"x"}'; do
+          for SPEC in 'admin_users|{}' 'teacher_offers|{}' 'generate_month_invoices|{"p_month":"2000-01-01"}' 'admin_set_profile|{"p_id":"00000000-0000-0000-0000-000000000000","p_role":"parent"}' 'teacher_badges|{"p_id":"00000000-0000-0000-0000-000000000000"}' 'public_teacher_ranking|{}' 'course_room|{"p_course":0}' 'set_my_avatar|{"p_url":null}' 'online_payment_enabled|{}' 'course_contract|{"p_course":0}' 'public_teacher_profile|{"p_id":"00000000-0000-0000-0000-000000000000"}' 'public_site_stats|{}' 'public_offer_settings|{}' 'public_recent_reviews|{}' 'set_my_referrer|{"p_code":"x"}' 'my_email_status|{}' 'confirm_email|{"p_token":"x"}'; do
             FN=${SPEC%%|*}; ARGS=${SPEC#*|}
             CODE=$(curl -s -o /tmp/fn.json -w '%{http_code}' -X POST "$URL/rest/v1/rpc/$FN" -H "apikey: $KEY" -H "Content-Type: application/json" -d "$ARGS")
             if [ "$CODE" = "404" ] || grep -q 'PGRST202' /tmp/fn.json; then echo "❌ fonction $FN absente"; echo "::warning::Fonction $FN absente : relancer supabase-schema.sql."; else echo "✅ fonction $FN (HTTP $CODE)"; fi
@@ -56,6 +60,11 @@ jobs:
             BODY=$(curl -s "$URL/storage/v1/object/public/$BK/verification-inexistante.txt")
             if echo "$BODY" | grep -qi 'bucket not found'; then echo "❌ espace de stockage $BK absent"; echo "::warning::Espace de stockage $BK absent : relancer supabase-schema.sql."; else echo "✅ espace de stockage $BK"; fi
           done
+      # Un élément absent rend la vérification rouge : GitHub prévient alors le propriétaire par e-mail
+      - name: Signaler une base incomplète
+        run: |
+          if grep '❌' /tmp/base.txt; then echo "::error::La base n’est pas à jour : relancer supabase-schema.sql dans Supabase (SQL Editor)."; exit 1; fi
+          echo "Base à jour."
       - name: Vérifier le sitemap et robots.txt en ligne
         run: |
           for U in sitemap.xml robots.txt; do

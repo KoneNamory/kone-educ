@@ -494,15 +494,17 @@ create policy "Admins read teacher files" on storage.objects for select to authe
 
 -- Profils publics : uniquement les enseignants validés, avec des informations non sensibles
 -- (prénom et initiale du nom, matière, diplôme, niveaux, zone, présentation, photo, note moyenne)
-create or replace function public.public_teachers()
+-- « verified » : pièce d'identité et diplôme présents au dossier
+drop function if exists public.public_teachers();
+create function public.public_teachers()
 returns table (id uuid, display_name text, subject text, degree text, experience text, levels text,
-               location text, bio text, photo_url text, rating numeric, reviews_count bigint)
+               location text, bio text, photo_url text, rating numeric, reviews_count bigint, verified boolean)
 language sql stable security definer set search_path = public as $$
   select tp.id,
          split_part(n.nm, ' ', 1) ||
            case when position(' ' in n.nm) > 0 then ' ' || upper(left(split_part(n.nm, ' ', 2), 1)) || '.' else '' end,
          tp.subject, tp.degree, tp.experience, tp.levels, tp.location, tp.bio, tp.photo_url,
-         round(avg(r.rating)::numeric, 1), count(r.id)
+         round(avg(r.rating)::numeric, 1), count(r.id), (tp.id_doc_path is not null and tp.diploma_path is not null)
   from public.teacher_profiles tp
   join public.profiles p on p.id = tp.id
   cross join lateral (select regexp_replace(trim(p.full_name), '\s+', ' ', 'g') as nm) n
@@ -1295,6 +1297,7 @@ on conflict (id) do update set public = false, file_size_limit = excluded.file_s
 drop policy if exists "Admins manage document files" on storage.objects;
 create policy "Admins manage document files" on storage.objects for all to authenticated
   using (bucket_id = 'documents' and public.is_admin()) with check (bucket_id = 'documents' and public.is_admin());
+drop policy if exists "Authenticated users read documents" on storage.objects; -- ancienne règle trop large
 drop policy if exists "Users read intended document files" on storage.objects;
 create policy "Users read intended document files" on storage.objects for select to authenticated
   using (bucket_id = 'documents' and exists (select 1 from public.documents d where d.storage_path = name));
@@ -1635,7 +1638,10 @@ alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 
-grant select on public.shops, public.products to anon, authenticated;
+grant select on public.products to anon, authenticated;
+-- La table des boutiques contient la pièce d'identité et les numéros du vendeur : le public passe par public_shops()
+grant select on public.shops to authenticated;
+revoke select on public.shops from anon;
 grant insert, update on public.shops to authenticated;
 grant insert, update, delete on public.products to authenticated;
 grant select on public.orders, public.order_items to authenticated;
@@ -1647,8 +1653,13 @@ $$;
 grant execute on function public.my_shop_id() to authenticated;
 
 drop policy if exists "Shops visible" on public.shops;
-create policy "Shops visible" on public.shops for select to anon, authenticated
-  using (status = 'approved' or owner_id = auth.uid() or public.is_admin());
+create policy "Shops visible" on public.shops for select to authenticated
+  using (owner_id = auth.uid() or public.is_admin());
+create or replace function public.shop_is_approved(p_shop bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.shops where id = p_shop and status = 'approved');
+$$;
+grant execute on function public.shop_is_approved(bigint) to anon, authenticated;
 drop policy if exists "Sellers create own shop" on public.shops;
 create policy "Sellers create own shop" on public.shops for insert to authenticated
   with check (owner_id = auth.uid() and status = 'pending'
@@ -1676,7 +1687,7 @@ create trigger protect_shop before update on public.shops for each row execute f
 
 drop policy if exists "Products visible" on public.products;
 create policy "Products visible" on public.products for select to anon, authenticated
-  using ((active and exists (select 1 from public.shops s where s.id = shop_id and s.status = 'approved'))
+  using ((active and public.shop_is_approved(shop_id))
          or shop_id = public.my_shop_id() or public.is_admin());
 drop policy if exists "Sellers manage own products" on public.products;
 create policy "Sellers manage own products" on public.products for all to authenticated
@@ -2472,14 +2483,19 @@ grant execute on function public.integrity_check() to authenticated;
 
 -- Contrôle nocturne : l'équipe est prévenue s'il y a des anomalies
 create or replace function public.nightly_integrity() returns integer
-language plpgsql security definer set search_path = public as $$
-declare v_n integer; v_txt text;
+language plpgsql security definer set search_path = public, private as $$
+declare v_n integer; v_txt text; v_h text; v_last text;
 begin
-  select count(*), string_agg(domaine || ' ' || reference || ' : ' || probleme, ' · ') into v_n, v_txt from (select * from public.integrity_check() limit 50) x;
-  if v_n > 0 then
+  select count(*), string_agg(domaine || ' ' || reference || ' : ' || probleme, ' · ' order by domaine, reference, probleme) into v_n, v_txt from (select * from public.integrity_check() limit 50) x;
+  if v_n = 0 then delete from private.settings where key = 'integrity_last'; return 0; end if;
+  v_h := md5(v_txt);
+  select value into v_last from private.settings where key = 'integrity_last';
+  -- Une alerte identique n'est renvoyée qu'une fois par semaine
+  if v_last is null or split_part(v_last, '|', 1) <> v_h or split_part(v_last, '|', 2)::date <= current_date - 7 then
     insert into public.notifications (recipient_id, title, body, link)
     select a.id, 'Contrôle de cohérence : ' || v_n || ' point(s) à vérifier', left(v_txt, 900), 'espace-admin.html#shoplog'
     from public.profiles a where a.role = 'admin';
+    insert into private.settings values ('integrity_last', v_h || '|' || current_date) on conflict (key) do update set value = excluded.value;
   end if;
   return v_n;
 end;
@@ -2907,7 +2923,9 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('exam', exam, 'admis', a, 'total', t, 'annee', y) order by t desc), '[]'::jsonb) into v_exams
   from (select exam, count(*) filter (where result = 'admis') a, count(*) t, max(year) y
         from public.exam_results where teacher_id = p_id and status = 'verified' group by exam) e;
-  v_b := v_b || jsonb_build_array(jsonb_build_object('ic','✅','t','Profil vérifié','d','Diplôme et identité contrôlés par KONE.EDUC'));
+  if exists (select 1 from public.teacher_profiles where id = p_id and id_doc_path is not null and diploma_path is not null) then
+    v_b := v_b || jsonb_build_array(jsonb_build_object('ic','✅','t','Profil vérifié','d','Diplôme et identité contrôlés par KONE.EDUC'));
+  end if;
   if v_reviews >= 3 and v_rating >= 4.5 then v_b := v_b || jsonb_build_array(jsonb_build_object('ic','⭐','t','Très bien noté','d', v_rating || '/5 sur ' || v_reviews || ' avis')); end if;
   if v_sessions >= 100 then v_b := v_b || jsonb_build_array(jsonb_build_object('ic','🏆','t','100 séances','d','Plus de 100 séances suivies'));
   elsif v_sessions >= 20 then v_b := v_b || jsonb_build_array(jsonb_build_object('ic','📝','t','Suivi régulier','d', v_sessions || ' comptes rendus de séance')); end if;
@@ -3280,7 +3298,7 @@ begin
 end;
 $$;
 drop trigger if exists anti_flood on public.profiles;
-create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('40', '10');
+create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('300', '10');
 drop trigger if exists anti_flood on public.contact_messages;
 create trigger anti_flood before insert on public.contact_messages for each row execute function public.anti_flood('25', '10');
 drop trigger if exists anti_flood on public.school_requests;
@@ -3703,7 +3721,9 @@ language sql stable security definer set search_path = public as $$
     'note', (select round(avg(rating)::numeric, 1) from public.reviews),
     'admis', (select count(*) from public.exam_results where status = 'verified' and result = 'admis'),
     'enseignants', (select count(*) from public.teacher_profiles where approved),
-    'bilans', (select count(*) from public.level_tests where kind = 'bilan'));
+    'bilans', (select count(*) from public.level_tests where kind = 'bilan'),
+    'annales', (select count(*) from public.annales),
+    'relais', (select count(*) from public.relay_points where active));
 $$;
 grant execute on function public.public_site_stats() to anon, authenticated;
 
@@ -3719,7 +3739,7 @@ language sql stable security definer set search_path = public as $$
   join public.profiles pp on pp.id = r.parent_id
   join public.profiles tp on tp.id = r.teacher_id
   join public.course_requests cr on cr.id = r.course_request_id
-  where r.rating >= 4 and nullif(trim(coalesce(r.comment, '')), '') is not null
+  where r.is_public and r.rating >= 4 and nullif(trim(coalesce(r.comment, '')), '') is not null
   order by r.created_at desc limit least(greatest(coalesce(p_limit, 6), 1), 12);
 $$;
 grant execute on function public.public_recent_reviews(integer) to anon, authenticated;
@@ -3808,6 +3828,303 @@ drop policy if exists "Anyone reads active relay points" on public.relay_points;
 drop policy if exists "Admins manage relay points" on public.relay_points;
 create policy "Anyone reads active relay points" on public.relay_points for select to anon, authenticated using (active or public.is_admin());
 create policy "Admins manage relay points" on public.relay_points for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- ============================================================
+-- Un enseignant déjà validé qui change son dossier : l'administration est prévenue
+-- ============================================================
+create or replace function public.watch_approved_teacher() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_name text; v_what text;
+begin
+  if not old.approved or not new.approved or auth.uid() is null or public.is_admin() then return new; end if;
+  v_what := concat_ws(', ',
+    case when new.degree is distinct from old.degree then 'diplôme déclaré' end,
+    case when new.subject is distinct from old.subject then 'matière' end,
+    case when new.diploma_path is distinct from old.diploma_path then 'fichier du diplôme' end,
+    case when new.id_doc_path is distinct from old.id_doc_path or new.id_doc_number is distinct from old.id_doc_number then 'pièce d’identité' end);
+  if v_what <> '' then
+    select full_name into v_name from public.profiles where id = new.id;
+    perform public.raise_alert('warning', 'dossier_modifie', 'L’enseignant validé ' || coalesce(v_name, '') || ' a modifié : ' || v_what || '. Dossier à recontrôler.', new.id, new.id::text || v_what);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_approved_teacher on public.teacher_profiles;
+create trigger watch_approved_teacher after update on public.teacher_profiles for each row execute function public.watch_approved_teacher();
+
+-- ============================================================
+-- (remplace create_account, admin_save_email_settings, admin_email_status et email_notification définis plus haut)
+-- Inscriptions : mot de passe de 8 caractères, limite par visiteur et adresse e-mail à confirmer
+-- ============================================================
+-- Inscriptions récentes par visiteur : seule une empreinte de l'adresse IP est gardée, pendant 24 h
+create table if not exists private.signup_attempts (ip_hash text not null, created_at timestamptz not null default now());
+create index if not exists signup_attempts_idx on private.signup_attempts (ip_hash, created_at);
+insert into private.settings values ('ip_salt', encode(extensions.gen_random_bytes(24), 'hex')) on conflict (key) do nothing;
+
+create or replace function private.limit_signup() returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_h jsonb; v_ip text; v_hash text; v_n int;
+begin
+  begin v_h := nullif(current_setting('request.headers', true), '')::jsonb; exception when others then v_h := null; end;
+  v_ip := coalesce(nullif(trim(v_h->>'cf-connecting-ip'), ''), nullif(trim(split_part(coalesce(v_h->>'x-forwarded-for', ''), ',', 1)), ''));
+  if v_ip is null then return; end if;
+  v_hash := encode(extensions.digest(v_ip || (select value from private.settings where key = 'ip_salt'), 'sha256'), 'hex');
+  delete from private.signup_attempts where created_at < now() - interval '24 hours';
+  -- Les opérateurs mobiles partagent une adresse entre plusieurs clients : la limite reste large
+  select count(*) into v_n from private.signup_attempts where ip_hash = v_hash and created_at > now() - interval '10 minutes';
+  if v_n >= 10 then raise exception 'Trop d’inscriptions depuis votre connexion. Réessayez dans 10 minutes ou écrivez-nous sur WhatsApp au 01 61 70 13 61.'; end if;
+  insert into private.signup_attempts (ip_hash) values (v_hash);
+end;
+$$;
+revoke execute on function private.limit_signup() from public;
+
+-- Limite générale relevée : elle ne protège plus que contre une attaque massive. Au-delà de 40, l'administration est prévenue.
+drop trigger if exists anti_flood on public.profiles;
+create trigger anti_flood before insert on public.profiles for each row execute function public.anti_flood('300', '10');
+create or replace function public.watch_signup_rate() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  select count(*) into v_n from public.profiles where created_at > now() - interval '10 minutes';
+  if v_n >= 40 then
+    perform public.raise_alert('danger', 'inscriptions_rafale', v_n || ' inscriptions en 10 minutes : possible robot. Les inscriptions restent ouvertes.', null, to_char(now(), 'YYYYMMDDHH24'));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists watch_signup_rate on public.profiles;
+create trigger watch_signup_rate after insert on public.profiles for each row execute function public.watch_signup_rate();
+
+-- L'envoi d'e-mails est prêt seulement avec une vraie clé API Brevo
+create or replace function private.email_ready() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.settings where key = 'brevo_api_key' and value like 'xkeysib-%' and length(value) > 30)
+     and exists (select 1 from private.settings where key = 'email_from');
+$$;
+revoke execute on function private.email_ready() from public;
+
+create or replace function public.admin_save_email_settings(p_api_key text, p_sender text)
+returns void language plpgsql security definer set search_path = public, private as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé aux administrateurs'; end if;
+  if coalesce(trim(p_sender), '') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Adresse d’expéditeur invalide'; end if;
+  if coalesce(trim(p_api_key), '') <> '' then
+    if trim(p_api_key) not like 'xkeysib-%' or length(trim(p_api_key)) <= 30 then
+      raise exception 'Clé refusée : une clé API Brevo commence par « xkeysib- ». Copiez-la en entier depuis Brevo.';
+    end if;
+    insert into private.settings values ('brevo_api_key', trim(p_api_key)) on conflict (key) do update set value = excluded.value;
+  end if;
+  insert into private.settings values ('email_from', lower(trim(p_sender))) on conflict (key) do update set value = excluded.value;
+end;
+$$;
+create or replace function public.admin_email_status()
+returns table (enabled boolean, sender text) language sql stable security definer set search_path = public, private as $$
+  select private.email_ready(), (select value from private.settings where key = 'email_from') where public.is_admin();
+$$;
+
+-- Interrupteur de la confirmation d'adresse : DÉSACTIVÉE pour l'instant (choix des fondateurs), même avec une clé Brevo.
+-- Pour l'activer : insert into private.settings values ('email_confirmation', 'on') on conflict (key) do update set value = 'on';
+create or replace function private.confirmation_on() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.email_ready() and exists (select 1 from private.settings where key = 'email_confirmation' and value = 'on');
+$$;
+revoke execute on function private.confirmation_on() from public;
+
+-- Confirmation d'adresse : une ligne par compte créé quand la confirmation est active. Un autre compte n'a pas de ligne et n'est pas concerné.
+-- Un compte non confirmé fonctionne normalement ; seuls les e-mails de notification attendent la confirmation.
+create table if not exists private.email_checks (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  token_hash text, sent_at timestamptz, sends int not null default 0, verified_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create or replace function private.send_confirmation(p_user uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v_token text; v_email text; v_name text;
+begin
+  if not private.confirmation_on() then return false; end if;
+  select u.email, p.full_name into v_email, v_name from auth.users u left join public.profiles p on p.id = u.id where u.id = p_user;
+  if v_email is null then return false; end if;
+  v_token := encode(extensions.gen_random_bytes(24), 'hex');
+  update private.email_checks set token_hash = encode(extensions.digest(v_token, 'sha256'), 'hex'), sent_at = now(), sends = sends + 1
+   where user_id = p_user and verified_at is null;
+  if not found then return false; end if;
+  perform net.http_post(
+    url := 'https://api.brevo.com/v3/smtp/email',
+    headers := jsonb_build_object('api-key', (select value from private.settings where key = 'brevo_api_key'), 'Content-Type', 'application/json', 'accept', 'application/json'),
+    body := jsonb_build_object(
+      'sender', jsonb_build_object('name', 'KONE.EDUC', 'email', (select value from private.settings where key = 'email_from')),
+      'to', jsonb_build_array(jsonb_build_object('email', v_email)),
+      'subject', 'Confirmez votre adresse e-mail — KONE.EDUC',
+      'htmlContent', '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0f1b37">'
+        || '<p style="font-size:22px;font-weight:800;color:#1559eb;margin:0 0 18px">KONE.<span style="color:#fa7518">EDUC</span></p>'
+        || '<p>Bonjour ' || replace(replace(replace(coalesce(v_name, ''), '&', '&amp;'), '<', '&lt;'), '>', '&gt;') || ',</p>'
+        || '<p style="line-height:1.6">Confirmez cette adresse pour recevoir les nouvelles de vos cours. Le lien est valable 48 heures.</p>'
+        || '<p style="margin:24px 0"><a href="https://www.kone-educ.com/confirmer-email.html?jeton=' || v_token || '" style="background:#1559eb;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">Confirmer mon adresse</a></p>'
+        || '<p style="color:#5b6884;font-size:13px">Vous n’avez pas créé de compte ? Ne cliquez pas et prévenez-nous sur WhatsApp : 01 61 70 13 61.</p></div>'));
+  return true;
+end;
+$$;
+revoke execute on function private.send_confirmation(uuid) from public;
+
+create or replace function public.my_email_status() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('a_confirmer', private.confirmation_on() and exists (select 1 from private.email_checks where user_id = auth.uid() and verified_at is null),
+    'email', (select email from auth.users where id = auth.uid()),
+    'envoye', exists (select 1 from private.email_checks where user_id = auth.uid() and sent_at is not null));
+$$;
+revoke execute on function public.my_email_status() from public, anon;
+grant execute on function public.my_email_status() to authenticated;
+
+create or replace function public.resend_email_confirmation() returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v private.email_checks;
+begin
+  select * into v from private.email_checks where user_id = auth.uid() and verified_at is null for update;
+  if v.user_id is null then return false; end if;
+  if v.sent_at > now() - interval '2 minutes' then raise exception 'Un e-mail vient d’être envoyé. Attendez 2 minutes avant d’en demander un autre.'; end if;
+  if v.sends >= 5 and v.sent_at > now() - interval '24 hours' then raise exception 'Trop d’envois. Réessayez demain ou écrivez-nous sur WhatsApp.'; end if;
+  return private.send_confirmation(auth.uid());
+end;
+$$;
+revoke execute on function public.resend_email_confirmation() from public, anon;
+grant execute on function public.resend_email_confirmation() to authenticated;
+
+create or replace function public.confirm_email(p_token text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update private.email_checks set verified_at = now(), token_hash = null
+   where token_hash = encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex') and verified_at is null and sent_at > now() - interval '48 hours';
+  return found;
+end;
+$$;
+revoke execute on function public.confirm_email(text) from public;
+grant execute on function public.confirm_email(text) to anon, authenticated;
+
+create or replace function public.create_account(p_email text, p_password text, p_full_name text, p_phone text, p_role text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare
+  v_id uuid := gen_random_uuid();
+  v_email text := lower(trim(p_email));
+begin
+  if v_email is null or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'Adresse e-mail invalide'; end if;
+  if length(coalesce(p_password, '')) < 8 then raise exception 'Le mot de passe doit contenir au moins 8 caractères'; end if;
+  if p_role is null or p_role not in ('parent', 'teacher', 'seller') then raise exception 'Type de compte invalide'; end if;
+  if length(trim(coalesce(p_full_name, ''))) < 2 or length(p_full_name) > 120 then raise exception 'Nom invalide'; end if;
+  if length(trim(coalesce(p_phone, ''))) < 8 or length(p_phone) > 30 then raise exception 'Numéro de téléphone invalide'; end if;
+  if exists (select 1 from auth.users where lower(email) = v_email) then
+    raise exception 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
+  end if;
+  perform private.limit_signup();
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current,
+    phone_change, phone_change_token, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email,
+    extensions.crypt(p_password, extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', trim(p_full_name)), now(), now(),
+    '', '', '', '', '', '', '', '');
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_id, v_id::text,
+    jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true), 'email', now(), now(), now());
+  insert into public.profiles (id, full_name, phone, role) values (v_id, trim(p_full_name), trim(p_phone), p_role);
+  -- Adresse à confirmer seulement si la confirmation est active. Un problème d'e-mail ne bloque jamais l'inscription.
+  if private.confirmation_on() then
+    insert into private.email_checks (user_id) values (v_id);
+    begin perform private.send_confirmation(v_id); exception when others then null; end;
+  end if;
+  return v_id;
+end;
+$$;
+
+create or replace function public.email_notification() returns trigger
+language plpgsql security definer set search_path = public, private, extensions as $$
+declare v_key text; v_from text; v_to text; v_name text; v_html text;
+begin
+  if not private.email_ready() then return new; end if;
+  -- Nouveau compte dont l'adresse n'est pas confirmée : la notification reste sur le site seulement
+  if private.confirmation_on() and exists (select 1 from private.email_checks where user_id = new.recipient_id and verified_at is null) then return new; end if;
+  select value into v_key from private.settings where key = 'brevo_api_key';
+  select value into v_from from private.settings where key = 'email_from';
+  select u.email, p.full_name into v_to, v_name from auth.users u left join public.profiles p on p.id = u.id where u.id = new.recipient_id;
+  if v_to is null or v_from is null then return new; end if;
+  v_html := '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#0f1b37">'
+    || '<p style="font-size:22px;font-weight:800;color:#1559eb;margin:0 0 18px">KONE.<span style="color:#fa7518">EDUC</span></p>'
+    || '<p>Bonjour ' || replace(replace(coalesce(v_name, ''), '<', '&lt;'), '>', '&gt;') || ',</p>'
+    || '<h2 style="font-size:19px;margin:18px 0 8px">' || replace(replace(new.title, '<', '&lt;'), '>', '&gt;') || '</h2>'
+    || '<p style="font-size:15px;line-height:1.6">' || replace(replace(new.body, '<', '&lt;'), '>', '&gt;') || '</p>'
+    || '<p style="margin:24px 0"><a href="https://www.kone-educ.com/connexion.html" style="background:#1559eb;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:700">Ouvrir mon espace</a></p>'
+    || '<p style="color:#5b6884;font-size:13px">Une question ? WhatsApp : 01 61 70 13 61<br>KONE.EDUC — L’excellence à domicile</p></div>';
+  perform net.http_post(
+    url := 'https://api.brevo.com/v3/smtp/email',
+    headers := jsonb_build_object('api-key', v_key, 'Content-Type', 'application/json', 'accept', 'application/json'),
+    body := jsonb_build_object(
+      'sender', jsonb_build_object('name', 'KONE.EDUC', 'email', v_from),
+      'to', jsonb_build_array(jsonb_build_object('email', v_to, 'name', coalesce(v_name, v_to))),
+      'subject', new.title || ' — KONE.EDUC',
+      'htmlContent', v_html));
+  return new;
+exception when others then
+  return new;
+end;
+$$;
+
+-- ============================================================
+-- Avis des parents : publiés seulement après validation par l'administration
+-- is_public = visible par tous ; publish_requested = le parent demande la publication
+-- ============================================================
+alter table public.reviews add column if not exists publish_requested boolean not null default false;
+create or replace function public.moderate_review() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or public.is_admin() then return new; end if;
+  if tg_op = 'UPDATE' and old.is_public and new.is_public and new.rating = old.rating and new.comment is not distinct from old.comment then
+    new.publish_requested := old.publish_requested; return new;
+  end if;
+  new.publish_requested := coalesce(new.is_public, false);
+  new.is_public := false;
+  return new;
+end;
+$$;
+drop trigger if exists moderate_review on public.reviews;
+create trigger moderate_review before insert or update on public.reviews for each row execute function public.moderate_review();
+create or replace function public.notify_admins_review() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.publish_requested and not new.is_public and (tg_op = 'INSERT' or not old.publish_requested or old.is_public) then
+    insert into public.notifications (recipient_id, title, body, link)
+    select a.id, 'Avis à valider ⭐', 'Un parent demande la publication de son avis (' || new.rating || '/5).', 'espace-admin.html#avis'
+    from public.profiles a where a.role = 'admin';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists notify_admins_review on public.reviews;
+create trigger notify_admins_review after insert or update on public.reviews for each row execute function public.notify_admins_review();
+
+-- ============================================================
+-- Mot de passe provisoire d'un compte parent, créé par l'administration (quand l'e-mail « mot de passe oublié » n'arrive pas)
+-- ============================================================
+create or replace function public.admin_reset_password(p_user uuid) returns text
+language plpgsql security definer set search_path = '' as $$
+declare v_abc text := 'abcdefghjkmnpqrstuvwxyz23456789'; v_b bytea := extensions.gen_random_bytes(12); v_pw text := ''; i int;
+begin
+  if public.is_admin() is not true then raise exception 'Réservé aux administrateurs'; end if;
+  if not exists (select 1 from public.profiles p join auth.users u on u.id = p.id where p.id = p_user and p.role = 'parent') then
+    raise exception 'Le mot de passe provisoire est réservé aux comptes parents';
+  end if;
+  for i in 0..11 loop v_pw := v_pw || substr(v_abc, 1 + get_byte(v_b, i) % length(v_abc), 1); end loop;
+  update auth.users set encrypted_password = extensions.crypt(v_pw, extensions.gen_salt('bf', 10)), updated_at = now() where id = p_user;
+  delete from auth.sessions where user_id = p_user;
+  insert into public.audit_log (actor_id, action, table_name, record_id, summary)
+  values (auth.uid(), 'password_reset', 'comptes', p_user::text, 'Mot de passe provisoire créé par l’administration');
+  insert into public.notifications (recipient_id, title, body)
+  values (p_user, 'Mot de passe remplacé', 'Notre équipe a créé un mot de passe provisoire pour votre compte. Si vous ne l’avez pas demandé, écrivez-nous sur WhatsApp au 01 61 70 13 61.');
+  return v_pw;
+end;
+$$;
+revoke execute on function public.admin_reset_password(uuid) from public, anon;
+grant execute on function public.admin_reset_password(uuid) to authenticated;
 
 -- Recharger la liste des tables de l’API Supabase après les modifications
 notify pgrst, 'reload schema';
